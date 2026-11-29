@@ -670,6 +670,7 @@ class Phase3RadioRow<T> extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
+                  flex: 3,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -701,13 +702,19 @@ class Phase3RadioRow<T> extends StatelessWidget {
                 ),
                 if (trailingText != null && trailingText!.isNotEmpty) ...<Widget>[
                   const SizedBox(width: 8),
-                  Text(
-                    trailingText!,
-                    style: MoneyFormatter.tabular(
-                      TextStyle(
-                        color: p3.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      trailingText!,
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyFormatter.tabular(
+                        TextStyle(
+                          color: p3.textPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
