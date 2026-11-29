@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_colors.dart';
+import '../../features/phase3/core/phase3_theme.dart';
 
 class AppTheme {
   AppTheme._();
@@ -40,6 +41,7 @@ class AppTheme {
       brightness: Brightness.light,
       primaryColor: AppColors.primary,
       scaffoldBackgroundColor: AppColors.scaffoldBackground,
+      extensions: const <ThemeExtension<dynamic>>[Phase3ThemeExtension.light],
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -191,6 +193,7 @@ class AppTheme {
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: const Color(0xFF15121B),
+      extensions: const <ThemeExtension<dynamic>>[Phase3ThemeExtension.dark],
       textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
       canvasColor: const Color(0xFF15121B),
       cardTheme: CardThemeData(color: scheme.surface),
