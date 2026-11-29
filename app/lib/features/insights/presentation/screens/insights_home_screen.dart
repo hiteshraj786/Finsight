@@ -55,6 +55,7 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
 
   bool _loading = true;
   bool _hasLoadedOnce = false;
+  bool _showMoreExplore = false;
   int _loadGeneration = 0;
   Timer? _reloadDebounce;
   List<CategorySpend> _categorySpends = [];
@@ -678,173 +679,104 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
   }
 
   Widget _buildExploreSection() {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Explore'.tr(),
-          style: GoogleFonts.inter(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: scheme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 14),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 14,
-          childAspectRatio: 1.2,
-          children: [
-            _exploreTile(
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'Budgets'.tr(),
-              subtitle: '${_budgets.length} ${'active'.tr()}',
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const BudgetsScreen()),
-                );
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.repeat_rounded,
-              title: 'Recurring'.tr(),
-              subtitle: '${_recurring.length} ${'scheduled'.tr()}',
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const RecurringPaymentsScreen()),
-                );
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.storefront_outlined,
-              title: 'Merchants'.tr(),
-              subtitle: 'Tap to view'.tr(),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TopMerchantsScreen()),
-                );
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.savings_outlined,
-              title: 'Savings goals'.tr(),
-              subtitle: 'Tap to view'.tr(),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SavingsGoalsScreen()),
-                );
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.event_repeat_rounded,
-              title: 'Upcoming Forecast'.tr(),
-              subtitle: 'Bills & headroom'.tr(),
-              onTap: () async {
-                await Navigator.pushNamed(context, AppRoutes.phase3Forecast);
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.verified_outlined,
-              title: 'Can I Afford This?'.tr(),
-              subtitle: 'Check purchase impact'.tr(),
-              onTap: () async {
-                await Navigator.pushNamed(
-                  context,
-                  AppRoutes.phase3Affordability,
-                );
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.bookmark_border_rounded,
-              title: 'Wishlist'.tr(),
-              subtitle: 'Track goals & alerts'.tr(),
-              onTap: () async {
-                await Navigator.pushNamed(context, AppRoutes.phase3Wishlist);
-                _loadData();
-              },
-            ),
-            _exploreTile(
-              icon: Icons.group_outlined,
-              title: 'Splitwise'.tr(),
-              subtitle: 'Shared bills & settle up'.tr(),
-              onTap: () async {
-                await Navigator.pushNamed(context, AppRoutes.phase3Splitwise);
-                _loadData();
-              },
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _exploreTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: scheme.primary, size: 20),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+    final primaryTiles = <InsightsExploreTileData>[
+      InsightsExploreTileData(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Budgets'.tr(),
+        subtitle: '${_budgets.length} ${'active'.tr()}',
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const BudgetsScreen()),
+          );
+          _loadData();
+        },
       ),
+      InsightsExploreTileData(
+        icon: Icons.repeat_rounded,
+        title: 'Recurring'.tr(),
+        subtitle: '${_recurring.length} ${'scheduled'.tr()}',
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const RecurringPaymentsScreen()),
+          );
+          _loadData();
+        },
+      ),
+      InsightsExploreTileData(
+        icon: Icons.storefront_outlined,
+        title: 'Merchants'.tr(),
+        subtitle: 'Tap to view'.tr(),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const TopMerchantsScreen()),
+          );
+          _loadData();
+        },
+      ),
+      InsightsExploreTileData(
+        icon: Icons.savings_outlined,
+        title: 'Savings goals'.tr(),
+        subtitle: 'Tap to view'.tr(),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SavingsGoalsScreen()),
+          );
+          _loadData();
+        },
+      ),
+    ];
+
+    final moreTiles = <InsightsExploreTileData>[
+      InsightsExploreTileData(
+        icon: Icons.event_repeat_rounded,
+        title: 'Upcoming Forecast'.tr(),
+        subtitle: 'Bills & headroom'.tr(),
+        onTap: () async {
+          await Navigator.pushNamed(context, AppRoutes.phase3Forecast);
+          _loadData();
+        },
+      ),
+      InsightsExploreTileData(
+        icon: Icons.verified_outlined,
+        title: 'Can I Afford This?'.tr(),
+        subtitle: 'Check purchase impact'.tr(),
+        onTap: () async {
+          await Navigator.pushNamed(
+            context,
+            AppRoutes.phase3Affordability,
+          );
+          _loadData();
+        },
+      ),
+      InsightsExploreTileData(
+        icon: Icons.bookmark_border_rounded,
+        title: 'Wishlist'.tr(),
+        subtitle: 'Track goals & alerts'.tr(),
+        onTap: () async {
+          await Navigator.pushNamed(context, AppRoutes.phase3Wishlist);
+          _loadData();
+        },
+      ),
+      InsightsExploreTileData(
+        icon: Icons.group_outlined,
+        title: 'Splitwise'.tr(),
+        subtitle: 'Shared bills & settle up'.tr(),
+        onTap: () async {
+          await Navigator.pushNamed(context, AppRoutes.phase3Splitwise);
+          _loadData();
+        },
+      ),
+    ];
+
+    return InsightsExploreSection(
+      primaryTiles: primaryTiles,
+      moreTiles: moreTiles,
+      showMore: _showMoreExplore,
+      onToggleMore: () => setState(() => _showMoreExplore = !_showMoreExplore),
     );
   }
 
@@ -902,6 +834,166 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
               ),
             ),
             Icon(Icons.chevron_right_rounded, color: scheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Metadata for a single card in [InsightsExploreSection].
+class InsightsExploreTileData {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const InsightsExploreTileData({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+}
+
+/// Self-sizing 2-column Explore grid showing 4 primary tiles initially with
+/// a bottom-left `More` / `Show less` toggle for additional features.
+class InsightsExploreSection extends StatelessWidget {
+  final List<InsightsExploreTileData> primaryTiles;
+  final List<InsightsExploreTileData> moreTiles;
+  final bool showMore;
+  final VoidCallback onToggleMore;
+
+  const InsightsExploreSection({
+    super.key,
+    required this.primaryTiles,
+    required this.moreTiles,
+    required this.showMore,
+    required this.onToggleMore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final visibleTiles = showMore
+        ? <InsightsExploreTileData>[...primaryTiles, ...moreTiles]
+        : primaryTiles;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Explore'.tr(),
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 14),
+        for (var i = 0; i < visibleTiles.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 14),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _buildTile(context, visibleTiles[i])),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: i + 1 < visibleTiles.length
+                      ? _buildTile(context, visibleTiles[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (moreTiles.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onToggleMore,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(88, 48),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  foregroundColor: scheme.primary,
+                ),
+                icon: Icon(
+                  showMore
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                ),
+                label: Text(
+                  showMore ? 'Show less'.tr() : 'More'.tr(),
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTile(BuildContext context, InsightsExploreTileData data) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: data.onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 118),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(data.icon, color: scheme.primary, size: 20),
+            ),
+            const SizedBox(height: 14),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  data.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

@@ -1,6 +1,9 @@
+import 'package:drift/native.dart';
 import 'package:finsight/core/constants/app_routes.dart';
 import 'package:finsight/core/widgets/auth_guard.dart';
 import 'package:finsight/features/categories/manage_categories_screen.dart';
+import 'package:finsight/features/insights/data/drift_insights_repository.dart';
+import 'package:finsight/features/insights/presentation/screens/insights_home_screen.dart';
 import 'package:finsight/features/phase3/affordability/affordability_check_screen.dart';
 import 'package:finsight/features/phase3/backup/backup_restore_screen.dart';
 import 'package:finsight/features/phase3/core/phase3_deep_links.dart';
@@ -14,9 +17,12 @@ import 'package:finsight/features/phase3/splitwise/splitwise_hub_screen.dart';
 import 'package:finsight/features/phase3/splitwise/splitwise_settings_screen.dart';
 import 'package:finsight/features/phase3/wishlist/add_wishlist_item_screen.dart';
 import 'package:finsight/features/phase3/wishlist/wishlist_screen.dart';
+import 'package:finsight/features/sms/data/database.dart';
+import 'package:finsight/features/sms/data/transaction_repository.dart';
 import 'package:finsight/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Phase3DeepLinks.parse', () {
@@ -92,6 +98,143 @@ void main() {
         );
       }
     });
+  });
+
+  group('InsightsHomeScreen Explore section', () {
+    testWidgets(
+        'shows 4 cards initially with left-bottom More button and toggles Show less cleanly',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final db = AppDatabase(NativeDatabase.memory());
+      final txRepo = TransactionRepository(db: db);
+      final insightsRepo = DriftInsightsRepository(
+        database: db,
+        accountsLoader: () async => [],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: InsightsHomeScreen(
+            insightsRepository: insightsRepo,
+            transactionRepository: txRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Budgets'), findsOneWidget);
+      expect(find.text('Recurring'), findsOneWidget);
+      expect(find.text('Merchants'), findsOneWidget);
+      expect(find.text('Savings goals'), findsOneWidget);
+      expect(find.text('Upcoming Forecast'), findsNothing);
+      expect(find.text('Can I Afford This?'), findsNothing);
+
+      final moreFinder = find.text('More');
+      await tester.ensureVisible(moreFinder);
+      await tester.pumpAndSettle();
+      expect(moreFinder, findsOneWidget);
+      final screenRect = tester.getRect(find.byType(InsightsHomeScreen));
+      final moreRect = tester.getRect(moreFinder);
+      expect(moreRect.left - screenRect.left, lessThan(80));
+
+      await tester.tap(moreFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Upcoming Forecast'), findsOneWidget);
+      expect(find.text('Can I Afford This?'), findsOneWidget);
+      expect(find.text('Wishlist'), findsOneWidget);
+      expect(find.text('Splitwise'), findsOneWidget);
+      expect(find.text('Show less'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('Show less'));
+      await tester.tap(find.text('Show less'));
+      await tester.pumpAndSettle();
+      expect(find.text('Upcoming Forecast'), findsNothing);
+      expect(find.text('More'), findsOneWidget);
+
+      // Unmount tree and flush Drift's zero-duration stream-store cleanup timer.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+      await db.close();
+    });
+
+    for (final (width, scale) in <(double, double)>[
+      (320, 1.3),
+      (360, 2.0),
+    ]) {
+      testWidgets(
+        'InsightsExploreSection renders all 8 cards with zero overflow at ${width}dp & ${scale}x scale',
+        (tester) async {
+          final tiles = List<InsightsExploreTileData>.generate(
+            4,
+            (i) => InsightsExploreTileData(
+              icon: Icons.insights,
+              title: 'Primary $i',
+              subtitle: 'Tap to view',
+              onTap: () {},
+            ),
+          );
+          final more = <InsightsExploreTileData>[
+            InsightsExploreTileData(
+              icon: Icons.event_repeat_rounded,
+              title: 'Upcoming Forecast',
+              subtitle: 'Bills & headroom',
+              onTap: () {},
+            ),
+            InsightsExploreTileData(
+              icon: Icons.verified_outlined,
+              title: 'Can I Afford This?',
+              subtitle: 'Check purchase impact',
+              onTap: () {},
+            ),
+            InsightsExploreTileData(
+              icon: Icons.bookmark_border_rounded,
+              title: 'Wishlist',
+              subtitle: 'Track goals & alerts',
+              onTap: () {},
+            ),
+            InsightsExploreTileData(
+              icon: Icons.group_outlined,
+              title: 'Splitwise',
+              subtitle: 'Shared bills & settle up',
+              onTap: () {},
+            ),
+          ];
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: Size(width, 600),
+                  textScaler: TextScaler.linear(scale),
+                ),
+                child: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      width: width,
+                      height: 600,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: InsightsExploreSection(
+                          primaryTiles: tiles,
+                          moreTiles: more,
+                          showMore: true,
+                          onToggleMore: () {},
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text('Upcoming Forecast'), findsOneWidget);
+          expect(find.text('Can I Afford This?'), findsOneWidget);
+        },
+      );
+    }
   });
 }
 
