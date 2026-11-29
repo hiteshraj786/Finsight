@@ -30,8 +30,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
@@ -56,11 +57,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: SmoothPageIndicator(
                 controller: _pageController,
                 count: AppConstants.onboardingData.length,
-                effect: const ExpandingDotsEffect(
+                effect: ExpandingDotsEffect(
                   dotWidth: 10,
                   dotHeight: 10,
-                  activeDotColor: AppColors.onboardingDotActive,
-                  dotColor: AppColors.onboardingDotInactive,
+                  activeDotColor: scheme.primary,
+                  dotColor: scheme.primaryContainer,
                   spacing: 8,
                   expansionFactor: 3.0,
                 ),
@@ -82,7 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.textWhite,
+                        foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -107,8 +108,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Navigator.of(context).pushNamed(AppRoutes.login);
                       },
                       style: TextButton.styleFrom(
-                        backgroundColor: AppColors.primaryLight,
-                        foregroundColor: AppColors.primary,
+                        backgroundColor: scheme.primaryContainer,
+                        foregroundColor: scheme.primary,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -146,6 +147,7 @@ class _OnboardingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -166,7 +168,7 @@ class _OnboardingPage extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 28,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: scheme.onSurface,
               height: 1.25,
             ),
           ),
@@ -178,7 +180,7 @@ class _OnboardingPage extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.w400,
-              color: AppColors.textSecondary,
+              color: scheme.onSurfaceVariant,
               height: 1.45,
             ),
           ),

@@ -176,9 +176,9 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                   horizontal: 20,
                   vertical: 28,
                 ),
-                decoration: const BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
                 ),
                 child: SingleChildScrollView(
                   child: Column(
@@ -189,9 +189,9 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                         controller: _nameController,
                         decoration: InputDecoration(
                           hintText: 'Account Name (e.g. Main Savings)',
-                          suffixIcon: const Icon(
+                          suffixIcon: Icon(
                             Icons.edit_outlined,
-                            color: AppColors.textSecondary,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -204,16 +204,19 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.border),
+                          color: Theme.of(context).colorScheme.surfaceContainerLow,
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedAccountType,
                             isExpanded: true,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.keyboard_arrow_down,
-                              color: AppColors.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                             items: _accountTypes.map((type) {
                               return DropdownMenuItem<String>(
@@ -223,7 +226,7 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w500,
-                                    color: AppColors.textPrimary,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                   ),
                                 ),
                               );
@@ -249,7 +252,10 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                             vertical: 18,
                           ),
                           decoration: BoxDecoration(
-                            border: Border.all(color: AppColors.border),
+                            color: Theme.of(context).colorScheme.surfaceContainerLow,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.outlineVariant,
+                            ),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Row(
@@ -261,14 +267,14 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                               const Spacer(),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_forward_ios,
                                 size: 16,
-                                color: AppColors.textSecondary,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ],
                           ),

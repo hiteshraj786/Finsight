@@ -10,12 +10,13 @@ class EmailSentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final displayEmail = (email != null && email!.isNotEmpty)
         ? email!
         : 'your inbox';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -35,7 +36,7 @@ class EmailSentScreen extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 16),
@@ -47,7 +48,7 @@ class EmailSentScreen extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w400,
-                  color: AppColors.textSecondary,
+                  color: scheme.onSurfaceVariant,
                   height: 1.5,
                 ),
               ),
@@ -78,6 +79,7 @@ class _FlyingMailIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 240,
       width: 240,
@@ -92,8 +94,8 @@ class _FlyingMailIllustration extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  AppColors.primaryLight.withValues(alpha: 0.8),
-                  AppColors.primaryLight.withValues(alpha: 0.0),
+                  scheme.primaryContainer.withValues(alpha: 0.8),
+                  scheme.primaryContainer.withValues(alpha: 0.0),
                 ],
               ),
             ),
@@ -134,12 +136,12 @@ class _FlyingMailIllustration extends StatelessWidget {
               width: 170,
               height: 120,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.border, width: 1.5),
+                border: Border.all(color: scheme.outlineVariant, width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.25),
+                    color: scheme.primary.withValues(alpha: 0.2),
                     blurRadius: 30,
                     offset: const Offset(8, 16),
                   ),

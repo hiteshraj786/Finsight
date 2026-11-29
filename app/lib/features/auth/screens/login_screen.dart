@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/finance_data_service.dart';
+import '../../../core/services/local_data_wiper.dart';
 import '../../../core/services/pin_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -44,9 +46,17 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
-    final route = await PinService.hasPin()
-        ? AppRoutes.unlockPin
-        : AppRoutes.setupAccount;
+    final uid = AuthService.currentUser?.id;
+    if (uid != null && uid.isNotEmpty) {
+      await LocalDataWiper.wipeIfDifferentUser(uid);
+    }
+    String route;
+    if (await PinService.hasPin()) {
+      route = AppRoutes.unlockPin;
+    } else {
+      final accounts = await FinanceDataService.loadAccounts();
+      route = accounts.isNotEmpty ? AppRoutes.setupPin : AppRoutes.setupAccount;
+    }
     if (mounted) {
       Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
     }
@@ -68,13 +78,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -82,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
@@ -104,12 +115,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(hintText: 'Email'),
                   validator: (value) {
-                    if (value == null || value.isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Please enter your email';
                     }
-                    if (!RegExp(
-                      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                    ).hasMatch(value)) {
+                    if (!AuthService.isValidEmail(value)) {
                       return 'Please enter a valid email';
                     }
                     return null;
@@ -129,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         _obscurePassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: AppColors.textSecondary,
+                        color: scheme.onSurfaceVariant,
                       ),
                       onPressed: () {
                         setState(() {
@@ -164,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _isLoading ? null : _onGoogleLogin,
-                  icon: const Icon(Icons.login, color: AppColors.primary),
+                  icon: Icon(Icons.login, color: scheme.primary),
                   label: const Text('Continue with Google'),
                 ),
                 const SizedBox(height: 24),
@@ -180,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: scheme.primary,
                       ),
                     ),
                   ),
@@ -195,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       "Don't have an account yet? ",
                       style: GoogleFonts.inter(
                         fontSize: 16,
-                        color: AppColors.textSecondary,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                     GestureDetector(
@@ -209,9 +218,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: scheme.primary,
                           decoration: TextDecoration.underline,
-                          decorationColor: AppColors.primary,
+                          decorationColor: scheme.primary,
                         ),
                       ),
                     ),

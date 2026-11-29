@@ -65,6 +65,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   void _onGoogleSignUp() async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
     final result = await AuthService.signInWithGoogle();
     if (!mounted) return;
@@ -84,13 +85,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -98,7 +100,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
@@ -134,12 +136,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(hintText: 'Email'),
                   validator: (value) {
-                    if (value == null || value.isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Please enter your email';
                     }
-                    if (!RegExp(
-                      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                    ).hasMatch(value)) {
+                    if (!AuthService.isValidEmail(value)) {
                       return 'Please enter a valid email';
                     }
                     return null;
@@ -159,7 +159,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         _obscurePassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: AppColors.textSecondary,
+                        color: scheme.onSurfaceVariant,
                       ),
                       onPressed: () {
                         setState(() {
@@ -194,12 +194,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             _agreedToTerms = value ?? false;
                           });
                         },
-                        activeColor: AppColors.primary,
+                        activeColor: scheme.primary,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        side: const BorderSide(
-                          color: AppColors.primary,
+                        side: BorderSide(
+                          color: scheme.primary,
                           width: 2,
                         ),
                       ),
@@ -210,7 +210,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         text: TextSpan(
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: AppColors.textPrimary,
+                            color: scheme.onSurface,
                           ),
                           children: [
                             const TextSpan(
@@ -220,7 +220,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               text: 'Terms of Service and Privacy Policy',
                               style: GoogleFonts.inter(
                                 fontSize: 14,
-                                color: AppColors.primary,
+                                color: scheme.primary,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -255,7 +255,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -289,7 +289,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: scheme.onSurface,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -297,8 +297,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    side: const BorderSide(
-                      color: AppColors.inputBorder,
+                    side: BorderSide(
+                      color: scheme.outline,
                       width: 1,
                     ),
                   ),
@@ -313,7 +313,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       'Already have an account? ',
                       style: GoogleFonts.inter(
                         fontSize: 16,
-                        color: AppColors.textSecondary,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                     GestureDetector(
@@ -327,9 +327,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: scheme.primary,
                           decoration: TextDecoration.underline,
-                          decorationColor: AppColors.primary,
+                          decorationColor: scheme.primary,
                         ),
                       ),
                     ),

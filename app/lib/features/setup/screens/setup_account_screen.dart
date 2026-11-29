@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 
 class SetupAccountScreen extends StatelessWidget {
@@ -8,8 +7,9 @@ class SetupAccountScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -22,7 +22,7 @@ class SetupAccountScreen extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 36,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: scheme.onSurface,
                   height: 1.25,
                 ),
               ),
@@ -32,7 +32,7 @@ class SetupAccountScreen extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w400,
-                  color: AppColors.textSecondary,
+                  color: scheme.onSurfaceVariant,
                   height: 1.5,
                 ),
               ),

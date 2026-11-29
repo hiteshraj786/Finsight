@@ -5,6 +5,7 @@ import 'package:pin_code_fields/pin_code_fields.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/local_data_wiper.dart';
 
 class VerificationScreen extends StatefulWidget {
   final String? email;
@@ -92,17 +93,21 @@ class _VerificationScreenState extends State<VerificationScreen> {
       if (!mounted) return;
       setState(() => _isVerifying = false);
 
-      if (mounted) {
-        if (result.success) {
-          Navigator.of(context).pushReplacementNamed(AppRoutes.signUpSuccess);
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(result.message),
-              backgroundColor: AppColors.error,
-            ),
-          );
+      if (result.success) {
+        final uid = AuthService.currentUser?.id;
+        if (uid != null && uid.isNotEmpty) {
+          await LocalDataWiper.wipeIfDifferentUser(uid);
         }
+        if (mounted) {
+          Navigator.of(context).pushReplacementNamed(AppRoutes.signUpSuccess);
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -116,15 +121,16 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final displayEmail = widget.email ?? 'your email';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -132,7 +138,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
@@ -154,7 +160,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 34,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: scheme.onSurface,
                           height: 1.25,
                         ),
                       ),
@@ -165,21 +171,22 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         appContext: context,
                         length: 6,
                         controller: _otpController,
+                        autoDisposeControllers: false,
                         obscureText: false,
                         animationType: AnimationType.fade,
                         keyboardType: TextInputType.number,
                         textStyle: GoogleFonts.inter(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: scheme.onSurface,
                         ),
                         pinTheme: PinTheme(
                           shape: PinCodeFieldShape.circle,
                           fieldHeight: 48,
                           fieldWidth: 48,
-                          activeColor: AppColors.primary,
-                          inactiveColor: AppColors.border,
-                          selectedColor: AppColors.primary,
+                          activeColor: scheme.primary,
+                          inactiveColor: scheme.outlineVariant,
+                          selectedColor: scheme.primary,
                           activeFillColor: Colors.transparent,
                           inactiveFillColor: Colors.transparent,
                           selectedFillColor: Colors.transparent,
@@ -205,7 +212,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: scheme.primary,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -216,7 +223,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                           text: 'We sent a verification code to your email ',
                           style: GoogleFonts.inter(
                             fontSize: 15,
-                            color: AppColors.textSecondary,
+                            color: scheme.onSurfaceVariant,
                             height: 1.5,
                           ),
                           children: [
@@ -225,7 +232,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                                color: scheme.primary,
                               ),
                             ),
                             const TextSpan(
@@ -261,8 +268,8 @@ class _VerificationScreenState extends State<VerificationScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
                             color: _canResend
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -272,7 +279,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                         'Note: If custom email server is unconfigured, test code 123456 can be used.',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: AppColors.textSecondary.withValues(alpha: 0.7),
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
                         ),
                       ),
 

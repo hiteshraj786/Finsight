@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 
 class SignUpSuccessScreen extends StatefulWidget {
@@ -48,8 +47,9 @@ class _SignUpSuccessScreenState extends State<SignUpSuccessScreen>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -73,7 +73,7 @@ class _SignUpSuccessScreenState extends State<SignUpSuccessScreen>
                 style: GoogleFonts.inter(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 12),
@@ -82,7 +82,7 @@ class _SignUpSuccessScreenState extends State<SignUpSuccessScreen>
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w400,
-                  color: AppColors.textSecondary,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
