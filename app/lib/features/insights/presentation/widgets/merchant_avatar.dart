@@ -30,8 +30,9 @@ class MerchantAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = backgroundColor ?? const Color(0xFFEEE5FF);
-    final fg = textColor ?? const Color(0xFF7F3DFF);
+    final scheme = Theme.of(context).colorScheme;
+    final bg = backgroundColor ?? scheme.primaryContainer;
+    final fg = textColor ?? scheme.primary;
 
     return Container(
       width: size,

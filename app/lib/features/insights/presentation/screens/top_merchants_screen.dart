@@ -46,13 +46,15 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -60,14 +62,14 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -99,16 +101,16 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                             vertical: 11,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEEE5FF),
+                            color: scheme.primaryContainer,
                             borderRadius: BorderRadius.circular(22),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.swap_vert_rounded,
                                 size: 16,
-                                color: Color(0xFF7F3DFF),
+                                color: scheme.primary,
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -116,7 +118,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF7F3DFF),
+                                  color: scheme.primary,
                                 ),
                               ),
                             ],
@@ -132,9 +134,9 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFAFAFD),
+                      color: scheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFF1F1FA)),
+                      border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Row(
                       children: [
@@ -142,12 +144,12 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                           width: 46,
                           height: 46,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEEE5FF),
+                            color: scheme.primaryContainer,
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.storefront_outlined,
-                            color: Color(0xFF7F3DFF),
+                            color: scheme.primary,
                             size: 24,
                           ),
                         ),
@@ -161,7 +163,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                               if (_merchants.isNotEmpty) ...[
@@ -174,15 +176,15 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFEEE5FF),
+                                        color: scheme.primaryContainer,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Row(
                                         children: [
-                                          const Icon(
+                                          Icon(
                                             Icons.trending_up,
                                             size: 12,
-                                            color: Color(0xFF7F3DFF),
+                                            color: scheme.primary,
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
@@ -190,7 +192,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                                             style: GoogleFonts.inter(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF7F3DFF),
+                                              color: scheme.primary,
                                             ),
                                           ),
                                         ],
@@ -203,7 +205,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                                   'Responsible for ${(_merchants.first.relativeShare * 100).toStringAsFixed(0)}% of monthly spend',
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
-                                    color: const Color(0xFF91919F),
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -224,7 +226,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF212325),
+                          color: scheme.onSurface,
                         ),
                       ),
                       Container(
@@ -233,7 +235,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F1FA),
+                          color: scheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -241,7 +243,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -258,7 +260,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                           'No merchant transactions recorded yet'.tr(),
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -268,10 +270,10 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _merchants.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, index) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final item = _merchants[index];
-                        return _buildMerchantTile(item);
+                        return _buildMerchantTile(item, scheme);
                       },
                     ),
                   const SizedBox(height: 24),
@@ -280,15 +282,15 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF9F7FE),
+                      color: scheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFEEE5FF)),
+                      border: Border.all(color: scheme.primaryContainer),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.shield_outlined,
-                          color: Color(0xFF7F3DFF),
+                          color: scheme.primary,
                           size: 18,
                         ),
                         const SizedBox(width: 10),
@@ -297,7 +299,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                             'Merchant insights automatically aggregated from SMS alerts & UPI payment handles.',
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: const Color(0xFF91919F),
+                              color: scheme.onSurfaceVariant,
                               height: 1.3,
                             ),
                           ),
@@ -312,7 +314,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
     );
   }
 
-  Widget _buildMerchantTile(MerchantStat item) {
+  Widget _buildMerchantTile(MerchantStat item, ColorScheme scheme) {
     return InkWell(
       onTap: () {
         Navigator.push(
@@ -327,9 +329,9 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFF1F1FA)),
+          border: Border.all(color: scheme.outlineVariant),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -347,7 +349,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF7F3DFF),
+                    color: scheme.primary,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -362,14 +364,14 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF212325),
+                          color: scheme.onSurface,
                         ),
                       ),
                       Text(
                         '${item.transactionCount} transactions · avg ${CurrencyFormatter.formatPaise(item.avgAmountPaise)}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -380,7 +382,7 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF212325),
+                    color: scheme.onSurface,
                   ),
                 ),
               ],
@@ -391,8 +393,8 @@ class _TopMerchantsScreenState extends State<TopMerchantsScreen> {
               child: LinearProgressIndicator(
                 value: item.relativeShare.clamp(0.05, 1.0),
                 minHeight: 5,
-                backgroundColor: const Color(0xFFF1F1FA),
-                valueColor: const AlwaysStoppedAnimation(Color(0xFF7F3DFF)),
+                backgroundColor: scheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation(scheme.primary),
               ),
             ),
           ],

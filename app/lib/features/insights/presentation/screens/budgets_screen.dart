@@ -66,13 +66,15 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -80,17 +82,17 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : RefreshIndicator(
-              color: const Color(0xFF7F3DFF),
+              color: scheme.primary,
               onRefresh: _loadData,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -106,7 +108,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                     const SizedBox(height: 16),
 
                     // Daily safe spend banner
-                    _buildSafeDailyBanner(),
+                    _buildSafeDailyBanner(scheme),
                     const SizedBox(height: 28),
 
                     // Category budgets section
@@ -120,7 +122,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF212325),
+                                color: scheme.onSurface,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -130,7 +132,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F1FA),
+                                color: scheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -138,7 +140,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF91919F),
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
@@ -149,7 +151,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF7F3DFF),
+                            color: scheme.primary,
                           ),
                         ),
                       ],
@@ -166,7 +168,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: 14,
-                              color: const Color(0xFF91919F),
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -176,9 +178,9 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: _budgets.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 14),
+                        separatorBuilder: (_, index) => const SizedBox(height: 14),
                         itemBuilder: (context, index) {
-                          return _buildBudgetCard(_budgets[index]);
+                          return _buildBudgetCard(_budgets[index], scheme);
                         },
                       ),
                     const SizedBox(height: 90),
@@ -187,7 +189,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               ),
             ),
       bottomSheet: Container(
-        color: Colors.white,
+        color: scaffoldBg,
         padding: const EdgeInsets.all(20),
         child: SizedBox(
           width: double.infinity,
@@ -336,27 +338,27 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     );
   }
 
-  Widget _buildSafeDailyBanner() {
+  Widget _buildSafeDailyBanner(ColorScheme scheme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF9FF),
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEEE5FF)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         children: [
           Container(
             width: 32,
             height: 32,
-            decoration: const BoxDecoration(
-              color: Color(0xFFEEE5FF),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.location_on_outlined,
-              color: Color(0xFF7F3DFF),
+              color: scheme.primary,
               size: 18,
             ),
           ),
@@ -366,7 +368,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               text: TextSpan(
                 style: GoogleFonts.inter(
                   fontSize: 13,
-                  color: const Color(0xFF212325),
+                  color: scheme.onSurface,
                 ),
                 children: [
                   TextSpan(text: 'Daily safe spend is '.tr()),
@@ -375,7 +377,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                         '${CurrencyFormatter.formatPaise(_safeDailyPaise)}/day',
                     style: GoogleFonts.inter(
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF7F3DFF),
+                      color: scheme.primary,
                     ),
                   ),
                   TextSpan(text: ' to last month-end.'.tr()),
@@ -383,9 +385,9 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               ),
             ),
           ),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
-            color: Color(0xFF7F3DFF),
+            color: scheme.primary,
             size: 20,
           ),
         ],
@@ -393,7 +395,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     );
   }
 
-  Widget _buildBudgetCard(BudgetEvaluation item) {
+  Widget _buildBudgetCard(BudgetEvaluation item, ColorScheme scheme) {
     StatusChipKind kind;
     String statusLabel;
     Color barColor;
@@ -432,9 +434,9 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFF1F1FA)),
+          border: Border.all(color: scheme.outlineVariant),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -458,14 +460,14 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF212325),
+                          color: scheme.onSurface,
                         ),
                       ),
                       Text(
                         'Monthly budget',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -483,7 +485,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                     text: TextSpan(
                       style: GoogleFonts.inter(
                         fontSize: 14,
-                        color: const Color(0xFF212325),
+                        color: scheme.onSurface,
                       ),
                       children: [
                         TextSpan(
@@ -494,7 +496,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                           text:
                               ' of ${CurrencyFormatter.formatPaise(item.budget.limitAmountPaise)}',
                           style: GoogleFonts.inter(
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -518,7 +520,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               child: LinearProgressIndicator(
                 value: item.progress.clamp(0.0, 1.0),
                 minHeight: 6,
-                backgroundColor: const Color(0xFFF1F1FA),
+                backgroundColor: scheme.surfaceContainerHighest,
                 valueColor: AlwaysStoppedAnimation(barColor),
               ),
             ),

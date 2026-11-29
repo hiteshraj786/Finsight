@@ -155,10 +155,11 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
     final unreadAlerts = _alerts.where((a) => !a.isRead).length;
 
     final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: scheme.surface,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: Padding(
           padding: const EdgeInsets.only(left: 16),
@@ -555,7 +556,9 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
               _smartInsightCard(
                 icon: Icons.warning_amber_rounded,
                 iconColor: const Color(0xFFFCAC12),
-                iconBg: const Color(0xFFFFF7E6),
+                iconBg: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF332612)
+                    : const Color(0xFFFFF7E6),
                 title: _foodInsightTitle,
                 actionText: 'View food expenses →'.tr(),
                 onTap: () {
@@ -573,7 +576,9 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
               _smartInsightCard(
                 icon: Icons.trending_up_rounded,
                 iconColor: const Color(0xFFFD3C4A),
-                iconBg: const Color(0xFFFFECEF),
+                iconBg: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF381A20)
+                    : const Color(0xFFFFECEF),
                 title: '${'Shopping is over budget for'.tr()} '
                     '${DateFormat('MMMM').format(_selectedDate)}.',
                 actionText: 'Adjust budget →'.tr(),
@@ -592,8 +597,8 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
               const SizedBox(width: 14),
               _smartInsightCard(
                 icon: Icons.repeat_rounded,
-                iconColor: const Color(0xFF7F3DFF),
-                iconBg: const Color(0xFFEEE5FF),
+                iconColor: scheme.primary,
+                iconBg: scheme.primaryContainer,
                 title: '${_recurring.length} ${'subscriptions renew soon'.tr()}.',
                 actionText: 'View recurring →'.tr(),
                 onTap: () {

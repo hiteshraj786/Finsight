@@ -40,13 +40,16 @@ class _CashflowScreenState extends State<CashflowScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -54,14 +57,14 @@ class _CashflowScreenState extends State<CashflowScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading || _forecast == null
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -168,11 +171,11 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   const SizedBox(height: 20),
 
                   // 30-Day Trajectory Card
-                  _buildTrajectoryChartCard(),
+                  _buildTrajectoryChartCard(scheme, isDark),
                   const SizedBox(height: 18),
 
                   // Liquidity Buffer Notice (without move button as per section 5)
-                  _buildLiquidityNotice(),
+                  _buildLiquidityNotice(isDark),
                   const SizedBox(height: 24),
 
                   // Upcoming Outflows Section
@@ -184,7 +187,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF212325),
+                          color: scheme.onSurface,
                         ),
                       ),
                       Text(
@@ -192,7 +195,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                     ],
@@ -204,7 +207,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                     final dayStr = outflow.nextExpectedDate.day < 10
                         ? '0${outflow.nextExpectedDate.day}'
                         : '${outflow.nextExpectedDate.day}';
-                    return _buildOutflowTile(outflow, dayStr);
+                    return _buildOutflowTile(outflow, dayStr, scheme, isDark);
                   }),
                   const SizedBox(height: 20),
 
@@ -214,10 +217,10 @@ class _CashflowScreenState extends State<CashflowScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.auto_awesome,
                           size: 14,
-                          color: Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -227,7 +230,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: const Color(0xFF91919F),
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -241,14 +244,14 @@ class _CashflowScreenState extends State<CashflowScreen> {
     );
   }
 
-  Widget _buildTrajectoryChartCard() {
+  Widget _buildTrajectoryChartCard(ColorScheme scheme, bool isDark) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF1F1FA)),
+        border: Border.all(color: scheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -272,7 +275,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF212325),
+                        color: scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -282,7 +285,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF91919F),
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -295,7 +298,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEE5FF),
+                  color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -304,7 +307,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF7F3DFF),
+                    color: scheme.primary,
                   ),
                 ),
               ),
@@ -317,7 +320,9 @@ class _CashflowScreenState extends State<CashflowScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFF212325),
+                color: isDark
+                    ? scheme.surfaceContainerHighest
+                    : const Color(0xFF212325),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -366,7 +371,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                       );
                     }
                     return FlLine(
-                      color: const Color(0xFFF1F1FA),
+                      color: scheme.outlineVariant,
                       strokeWidth: 1,
                     );
                   },
@@ -404,7 +409,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                                 : FontWeight.w500,
                             color: isHighlight
                                 ? const Color(0xFFFCAC12)
-                                : const Color(0xFF91919F),
+                                : scheme.onSurfaceVariant,
                           ),
                         );
                       },
@@ -424,7 +429,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         : const [FlSpot(0, 0), FlSpot(1, 0)],
                     isCurved: true,
                     curveSmoothness: 0.35,
-                    color: const Color(0xFF7F3DFF),
+                    color: scheme.primary,
                     barWidth: 3,
                     isStrokeCapRound: true,
                     dotData: FlDotData(
@@ -442,7 +447,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         }
                         return FlDotCirclePainter(
                           radius: 4,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                           strokeWidth: 2,
                           strokeColor: Colors.white,
                         );
@@ -454,8 +459,8 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          const Color(0xFF7F3DFF).withValues(alpha: 0.18),
-                          const Color(0xFF7F3DFF).withValues(alpha: 0.0),
+                          scheme.primary.withValues(alpha: 0.18),
+                          scheme.primary.withValues(alpha: 0.0),
                         ],
                       ),
                     ),
@@ -470,7 +475,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9F7FE),
+              color: scheme.surfaceContainer,
               borderRadius: BorderRadius.circular(14),
             ),
             child: SingleChildScrollView(
@@ -482,7 +487,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                     width: 14,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF7F3DFF),
+                      color: scheme.primary,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -492,14 +497,14 @@ class _CashflowScreenState extends State<CashflowScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(width: 14),
                   Container(
                     width: 14,
                     height: 2,
-                    color: const Color(0xFF7F3DFF),
+                    color: scheme.primary,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -507,7 +512,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF91919F),
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -534,14 +539,18 @@ class _CashflowScreenState extends State<CashflowScreen> {
     );
   }
 
-  Widget _buildLiquidityNotice() {
+  Widget _buildLiquidityNotice(bool isDark) {
+    final textColor =
+        isDark ? const Color(0xFFFCD34D) : const Color(0xFF996100);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF9EE),
+        color: isDark ? const Color(0xFF2D2212) : const Color(0xFFFFF9EE),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFFFE8B8)),
+        border: Border.all(
+          color: isDark ? const Color(0xFF533E1B) : const Color(0xFFFFE8B8),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -549,8 +558,9 @@ class _CashflowScreenState extends State<CashflowScreen> {
           Container(
             width: 34,
             height: 34,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFE8B8),
+            decoration: BoxDecoration(
+              color:
+                  isDark ? const Color(0xFF473517) : const Color(0xFFFFE8B8),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -569,7 +579,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF996100),
+                    color: textColor,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -577,7 +587,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   text: TextSpan(
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: const Color(0xFF996100),
+                      color: textColor,
                       height: 1.4,
                     ),
                     children: [
@@ -602,14 +612,19 @@ class _CashflowScreenState extends State<CashflowScreen> {
     );
   }
 
-  Widget _buildOutflowTile(RecurringPattern outflow, String dayStr) {
+  Widget _buildOutflowTile(
+    RecurringPattern outflow,
+    String dayStr,
+    ColorScheme scheme,
+    bool isDark,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F1FA)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         children: [
@@ -617,9 +632,9 @@ class _CashflowScreenState extends State<CashflowScreen> {
             width: 44,
             height: 48,
             decoration: BoxDecoration(
-              color: const Color(0xFFF8F7FF),
+              color: scheme.primaryContainer.withValues(alpha: isDark ? 0.55 : 0.4),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFEEE5FF)),
+              border: Border.all(color: scheme.primaryContainer),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -631,7 +646,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 9,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF7F3DFF),
+                    color: scheme.primary,
                   ),
                 ),
                 Text(
@@ -639,7 +654,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF212325),
+                    color: scheme.onSurface,
                   ),
                 ),
               ],
@@ -660,7 +675,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF212325),
+                          color: scheme.onSurface,
                         ),
                       ),
                     ),
@@ -671,7 +686,9 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFECEF),
+                        color: isDark
+                            ? const Color(0xFF381A20)
+                            : const Color(0xFFFFECEF),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -679,7 +696,9 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFFFD3C4A),
+                          color: isDark
+                              ? const Color(0xFFFF6B76)
+                              : const Color(0xFFFD3C4A),
                         ),
                       ),
                     ),
@@ -691,7 +710,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                   '${outflow.paymentMethod ?? 'Scheduled'}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF91919F),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -705,14 +724,14 @@ class _CashflowScreenState extends State<CashflowScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF212325),
+                  color: scheme.onSurface,
                 ),
               ),
               Text(
                 outflow.paymentMethod ?? 'Auto-pay'.tr(),
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  color: const Color(0xFF91919F),
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],

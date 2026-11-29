@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/services/currency_service.dart';
 import '../../../../core/services/language_service.dart';
+import '../../../../services/categories/category_registry.dart';
+import '../../data/insights_repository.dart';
 import '../../data/insights_repository_provider.dart';
 import '../../domain/category_colors.dart';
 import '../../domain/currency_formatter.dart';
@@ -10,17 +12,19 @@ import '../../domain/models.dart';
 
 class BudgetFormScreen extends StatefulWidget {
   final Budget? budget;
+  final InsightsRepository? repository;
 
-  const BudgetFormScreen({super.key, this.budget});
+  const BudgetFormScreen({super.key, this.budget, this.repository});
 
   @override
   State<BudgetFormScreen> createState() => _BudgetFormScreenState();
 }
 
 class _BudgetFormScreenState extends State<BudgetFormScreen> {
-  final _repo = InsightsRepositoryProvider.current;
+  static const int _maxBudgetRupees = 1000000000;
+  late final InsightsRepository _repo;
 
-  final List<String> _categories = const [
+  static const List<String> _defaultCategories = [
     'Food & Dining',
     'Shopping',
     'Transport',
@@ -30,6 +34,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
     'Others',
   ];
 
+  late List<String> _categories;
   late String _selectedCategory;
   late TextEditingController _amountController;
   late BudgetPeriod _frequency;
@@ -42,6 +47,15 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
   @override
   void initState() {
     super.initState();
+    _repo = widget.repository ?? InsightsRepositoryProvider.current;
+    final dynamicCats = CategoryRegistry.instance.names
+        .where((c) => c != 'Uncategorized')
+        .toList();
+    _categories = <String>{
+      ..._defaultCategories,
+      ...dynamicCats,
+      if (widget.budget?.categoryId != null) widget.budget!.categoryId,
+    }.toList();
     _selectedCategory = widget.budget?.categoryId ?? _categories.first;
     final initialRupees = widget.budget != null
         ? (widget.budget!.limitAmountPaise / 100).round()
@@ -64,18 +78,20 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
           _amountController.text.replaceAll(RegExp(r'[^0-9]'), ''),
         ) ??
         0;
+    final next = (current + addRupees).clamp(0, _maxBudgetRupees);
     setState(() {
-      _amountController.text = (current + addRupees).toString();
+      _amountController.text = next.toString();
     });
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final rupees =
         int.tryParse(
           _amountController.text.replaceAll(RegExp(r'[^0-9]'), ''),
         ) ??
         0;
-    if (rupees <= 0) {
+    if (rupees <= 0 || rupees > _maxBudgetRupees) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Please enter a valid budget amount'.tr())),
       );
@@ -83,33 +99,46 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
     }
 
     setState(() => _saving = true);
-    final newBudget = Budget(
-      id: widget.budget?.id,
-      categoryId: _selectedCategory,
-      limitAmountPaise: rupees * 100,
-      period: _frequency,
-      alertThreshold: _alertThreshold,
-      notifyOnOver: _notifyOnOver,
-      createdAt: widget.budget?.createdAt ?? DateTime.now(),
-    );
+    try {
+      final newBudget = Budget(
+        id: widget.budget?.id,
+        categoryId: _selectedCategory,
+        limitAmountPaise: rupees * 100,
+        period: _frequency,
+        alertThreshold: _alertThreshold,
+        notifyOnOver: _notifyOnOver,
+        createdAt: widget.budget?.createdAt ?? DateTime.now(),
+      );
 
-    await _repo.saveBudget(newBudget);
-    if (mounted) {
-      Navigator.pop(context, true);
+      await _repo.saveBudget(newBudget);
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please enter a valid budget amount'.tr())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final title = _isEdit ? 'Edit budget' : 'New budget';
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -117,7 +146,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
@@ -137,7 +166,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                 ),
@@ -145,7 +174,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                   'Swipe for more',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF91919F),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -156,7 +185,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _categories.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                separatorBuilder: (context, index) => const SizedBox(width: 10),
                 itemBuilder: (context, i) {
                   final cat = _categories[i];
                   final isSelected = cat == _selectedCategory;
@@ -172,12 +201,12 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? const Color(0xFFEEE5FF)
-                            : const Color(0xFFF1F1FA),
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
                           color: isSelected
-                              ? const Color(0xFF7F3DFF)
+                              ? scheme.primary
                               : Colors.transparent,
                           width: 1.5,
                         ),
@@ -202,8 +231,8 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: isSelected
-                                  ? const Color(0xFF7F3DFF)
-                                  : const Color(0xFF212325),
+                                  ? scheme.primary
+                                  : scheme.onSurface,
                             ),
                           ),
                         ],
@@ -224,7 +253,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF91919F),
+                      color: scheme.onSurfaceVariant,
                       letterSpacing: 0.8,
                     ),
                   ),
@@ -237,7 +266,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 36,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                       IntrinsicWidth(
@@ -247,7 +276,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 36,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                           decoration: const InputDecoration(
                             border: InputBorder.none,
@@ -285,7 +314,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF212325),
+                color: scheme.onSurface,
               ),
             ),
             const SizedBox(height: 12),
@@ -293,7 +322,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
               height: 48,
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F1FA),
+                color: scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Row(
@@ -310,9 +339,9 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFF1F1FA)),
+                border: Border.all(color: scheme.outlineVariant),
               ),
               child: Column(
                 children: [
@@ -325,7 +354,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
@@ -336,7 +365,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEE5FF),
+                          color: scheme.primaryContainer,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -344,7 +373,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF7F3DFF),
+                            color: scheme.primary,
                           ),
                         ),
                       ),
@@ -353,12 +382,10 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                   const SizedBox(height: 12),
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: const Color(0xFF7F3DFF),
-                      inactiveTrackColor: const Color(0xFFEEE5FF),
-                      thumbColor: const Color(0xFF7F3DFF),
-                      overlayColor: const Color(
-                        0xFF7F3DFF,
-                      ).withValues(alpha: 0.12),
+                      activeTrackColor: scheme.primary,
+                      inactiveTrackColor: scheme.primaryContainer,
+                      thumbColor: scheme.primary,
+                      overlayColor: scheme.primary.withValues(alpha: 0.12),
                       trackHeight: 6,
                     ),
                     child: Slider(
@@ -378,27 +405,27 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           '50%',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                         Text(
                           '75%',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                         Text(
                           '100%',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 28, color: Color(0xFFF1F1FA)),
+                  Divider(height: 28, color: scheme.outlineVariant),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -411,7 +438,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF212325),
+                                color: scheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -419,7 +446,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                               'Instant push notification when limit breached',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: const Color(0xFF91919F),
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -428,7 +455,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                       const SizedBox(width: 8),
                       Switch(
                         value: _notifyOnOver,
-                        activeThumbColor: const Color(0xFF7F3DFF),
+                        activeThumbColor: scheme.primary,
                         onChanged: (v) => setState(() => _notifyOnOver = v),
                       ),
                     ],
@@ -442,9 +469,11 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF6FBF8),
+                color: isDark ? const Color(0xFF142A21) : const Color(0xFFF6FBF8),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE6F7F0)),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF1E4434) : const Color(0xFFE6F7F0),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,13 +481,17 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFD4F7E5),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF1C3F30)
+                          : const Color(0xFFD4F7E5),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.auto_awesome,
-                      color: Color(0xFF00A86B),
+                      color: isDark
+                          ? const Color(0xFF34D399)
+                          : const Color(0xFF00A86B),
                       size: 18,
                     ),
                   ),
@@ -472,7 +505,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -480,7 +513,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                           'Setting ${CurrencyService.symbolFor(CurrencyService.current)}${_amountController.text} for $_selectedCategory is based on your last 3-month spending average.',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                             height: 1.4,
                           ),
                         ),
@@ -526,7 +559,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF91919F),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -539,12 +572,13 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
   }
 
   Widget _quickAddChip(int rupees) {
+    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: () => _addAmount(rupees),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFEEE5FF),
+          color: scheme.primaryContainer,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Text(
@@ -552,7 +586,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF7F3DFF),
+            color: scheme.primary,
           ),
         ),
       ),
@@ -560,6 +594,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
   }
 
   Widget _frequencyOption(String label, BudgetPeriod p) {
+    final scheme = Theme.of(context).colorScheme;
     final isSelected = _frequency == p;
     return Expanded(
       child: GestureDetector(
@@ -567,7 +602,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF7F3DFF) : Colors.transparent,
+            color: isSelected ? scheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -575,7 +610,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected ? Colors.white : const Color(0xFF91919F),
+              color: isSelected ? scheme.onPrimary : scheme.onSurfaceVariant,
             ),
           ),
         ),

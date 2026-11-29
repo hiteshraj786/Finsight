@@ -21,25 +21,27 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     Color bg;
     Color fg;
 
     switch (kind) {
       case StatusChipKind.onTrack:
-        bg = const Color(0xFFE6F7F0);
-        fg = const Color(0xFF00A86B);
+        bg = isDark ? const Color(0xFF143127) : const Color(0xFFE6F7F0);
+        fg = isDark ? const Color(0xFF34D399) : const Color(0xFF00A86B);
         break;
       case StatusChipKind.nearLimit:
-        bg = const Color(0xFFFFF7E6);
-        fg = const Color(0xFFE69100);
+        bg = isDark ? const Color(0xFF332612) : const Color(0xFFFFF7E6);
+        fg = isDark ? const Color(0xFFFBBF24) : const Color(0xFFE69100);
         break;
       case StatusChipKind.overBudget:
-        bg = const Color(0xFFFFECEF);
-        fg = const Color(0xFFFD3C4A);
+        bg = isDark ? const Color(0xFF381A20) : const Color(0xFFFFECEF);
+        fg = isDark ? const Color(0xFFFF6B76) : const Color(0xFFFD3C4A);
         break;
       case StatusChipKind.custom:
-        bg = customBackground ?? const Color(0xFFF1F1FA);
-        fg = customTextColor ?? const Color(0xFF7F3DFF);
+        bg = customBackground ?? scheme.surfaceContainerHighest;
+        fg = customTextColor ?? scheme.primary;
         break;
     }
 

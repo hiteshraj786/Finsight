@@ -59,6 +59,9 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final needsReviewCount = _items
         .where((i) => i.status == RecurringStatus.detected)
         .length;
@@ -67,12 +70,12 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
         .length;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -80,14 +83,14 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -220,17 +223,17 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.trending_down_rounded,
                         size: 16,
-                        color: Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                       label: Text(
                         'View cashflow forecast',
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                     ),
@@ -242,17 +245,19 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _filterChip('All (${_items.length})', 'all'),
+                        _filterChip('All (${_items.length})', 'all', scheme),
                         const SizedBox(width: 10),
                         _filterChip(
                           'Needs Review',
                           'needs_review',
+                          scheme,
                           badgeCount: needsReviewCount,
                         ),
                         const SizedBox(width: 10),
                         _filterChip(
                           'Auto-Debited ($autoDebitedCount)',
                           'auto_debited',
+                          scheme,
                         ),
                       ],
                     ),
@@ -275,7 +280,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                             ),
@@ -286,7 +291,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEEE5FF),
+                                color: scheme.primaryContainer,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -294,7 +299,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF7F3DFF),
+                                  color: scheme.primary,
                                 ),
                               ),
                             ),
@@ -309,7 +314,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                                   '${DateFormat('d MMM').format(_filteredItems.last.nextExpectedDate)}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -325,7 +330,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                           'No recurring subscriptions detected'.tr(),
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -335,10 +340,10 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _filteredItems.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, index) => const SizedBox(height: 12),
                       itemBuilder: (context, i) {
                         final item = _filteredItems[i];
-                        return _buildRecurringItemCard(item);
+                        return _buildRecurringItemCard(item, scheme, isDark);
                       },
                     ),
                   const SizedBox(height: 24),
@@ -347,9 +352,9 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF9F7FE),
+                      color: scheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFEEE5FF)),
+                      border: Border.all(color: scheme.primaryContainer),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,13 +362,13 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                         Container(
                           width: 32,
                           height: 32,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEEE5FF),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.info_outline_rounded,
-                            color: Color(0xFF7F3DFF),
+                            color: scheme.primary,
                             size: 18,
                           ),
                         ),
@@ -377,7 +382,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -385,7 +390,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                                 'FinSight detects repeats by matching merchant, amount and timing across your bank SMS.',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  color: const Color(0xFF91919F),
+                                  color: scheme.onSurfaceVariant,
                                   height: 1.4,
                                 ),
                               ),
@@ -410,16 +415,16 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.add_circle_outline_rounded,
-                        color: Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                       label: Text(
                         'Add recurring payment manually',
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                     ),
@@ -431,17 +436,24 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
     );
   }
 
-  Widget _filterChip(String label, String value, {int badgeCount = 0}) {
+  Widget _filterChip(
+    String label,
+    String value,
+    ColorScheme scheme, {
+    int badgeCount = 0,
+  }) {
     final isSelected = _selectedFilter == value;
     return GestureDetector(
       onTap: () => setState(() => _selectedFilter = value),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEEE5FF) : const Color(0xFFF1F1FA),
+          color: isSelected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? const Color(0xFF7F3DFF) : Colors.transparent,
+            color: isSelected ? scheme.primary : Colors.transparent,
           ),
         ),
         child: Row(
@@ -452,9 +464,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? const Color(0xFF7F3DFF)
-                    : const Color(0xFF212325),
+                color: isSelected ? scheme.primary : scheme.onSurface,
               ),
             ),
             if (badgeCount > 0) ...[
@@ -462,8 +472,8 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
               Container(
                 width: 7,
                 height: 7,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF7F3DFF),
+                decoration: BoxDecoration(
+                  color: scheme.primary,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -474,18 +484,20 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
     );
   }
 
-  Widget _buildRecurringItemCard(RecurringPattern item) {
+  Widget _buildRecurringItemCard(
+    RecurringPattern item,
+    ColorScheme scheme,
+    bool isDark,
+  ) {
     final dayNum = item.nextExpectedDate.day.toString();
     final isNeedsReview = item.status == RecurringStatus.detected;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isNeedsReview
-              ? const Color(0xFF7F3DFF)
-              : const Color(0xFFF1F1FA),
+          color: isNeedsReview ? scheme.primary : scheme.outlineVariant,
           width: isNeedsReview ? 1.5 : 1,
         ),
         boxShadow: [
@@ -506,9 +518,11 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                 width: 44,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8F7FF),
+                  color: scheme.primaryContainer.withValues(
+                    alpha: isDark ? 0.55 : 0.4,
+                  ),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFEEE5FF)),
+                  border: Border.all(color: scheme.primaryContainer),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -518,7 +532,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF212325),
+                        color: scheme.onSurface,
                       ),
                     ),
                     Text(
@@ -526,7 +540,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                     ),
                   ],
@@ -550,15 +564,15 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF212325),
+                              color: scheme.onSurface,
                             ),
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.auto_awesome,
                           size: 12,
-                          color: Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                         if (isNeedsReview) ...[
                           const SizedBox(width: 6),
@@ -568,7 +582,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEEE5FF),
+                              color: scheme.primaryContainer,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -576,7 +590,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF7F3DFF),
+                                color: scheme.primary,
                               ),
                             ),
                           ),
@@ -592,14 +606,14 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F1FA),
+                            color: scheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             'Monthly',
                             style: GoogleFonts.inter(
                               fontSize: 10,
-                              color: const Color(0xFF91919F),
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -609,7 +623,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                             item.paymentMethod!,
                             style: GoogleFonts.inter(
                               fontSize: 11,
-                              color: const Color(0xFF91919F),
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -626,7 +640,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                   Text(
@@ -637,8 +651,8 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isNeedsReview
-                          ? const Color(0xFF7F3DFF)
-                          : const Color(0xFF91919F),
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -652,9 +666,9 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBF9FF),
+                color: scheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFEEE5FF)),
+                border: Border.all(color: scheme.primaryContainer),
               ),
               child: Column(
                 children: [
@@ -665,7 +679,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                         'Pattern matched'.tr(),
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -676,7 +690,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
@@ -690,7 +704,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                         'Last debited'.tr(),
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -701,7 +715,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
@@ -710,10 +724,10 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.check_circle_outline,
                         size: 14,
-                        color: Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -721,7 +735,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                     ],
@@ -741,7 +755,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                       }
                     },
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEEE5FF),
+                      backgroundColor: scheme.primaryContainer,
                       side: BorderSide.none,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -753,7 +767,7 @@ class _RecurringPaymentsScreenState extends State<RecurringPaymentsScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                     ),
                   ),

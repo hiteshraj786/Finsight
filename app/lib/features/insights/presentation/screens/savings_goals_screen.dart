@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/services/currency_service.dart';
+import '../../data/insights_repository.dart';
 import '../../data/insights_repository_provider.dart';
 import '../../domain/currency_formatter.dart';
 import '../../domain/models.dart';
@@ -9,20 +10,23 @@ import '../widgets/gradient_hero_card.dart';
 import '../widgets/status_chip.dart';
 
 class SavingsGoalsScreen extends StatefulWidget {
-  const SavingsGoalsScreen({super.key});
+  final InsightsRepository? repository;
+  const SavingsGoalsScreen({super.key, this.repository});
 
   @override
   State<SavingsGoalsScreen> createState() => _SavingsGoalsScreenState();
 }
 
 class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
-  final _repo = InsightsRepositoryProvider.current;
+  static const int _maxGoalRupees = 1000000000;
+  late final InsightsRepository _repo;
   bool _loading = true;
   List<SavingsGoalEvaluation> _evaluations = [];
 
   @override
   void initState() {
     super.initState();
+    _repo = widget.repository ?? InsightsRepositoryProvider.current;
     _loadData();
   }
 
@@ -55,37 +59,39 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0E0E0),
-                    borderRadius: BorderRadius.circular(2),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Add savings goal',
-                style: GoogleFonts.inter(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF212325),
+                const SizedBox(height: 18),
+                Text(
+                  'Add savings goal',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
               const SizedBox(height: 16),
               TextField(
                 controller: nameCtrl,
@@ -127,23 +133,39 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                 child: ElevatedButton(
                   onPressed: () async {
                     final name = nameCtrl.text.trim();
-                    final target = int.tryParse(targetCtrl.text.trim()) ?? 0;
-                    final saved = int.tryParse(savedCtrl.text.trim()) ?? 0;
-                    if (name.isNotEmpty && target > 0) {
-                      await _repo.addGoal(
-                        SavingsGoal(
-                          name: name,
-                          targetAmountPaise: target * 100,
-                          savedAmountPaise: saved * 100,
-                          targetDate: DateTime.now().add(
-                            const Duration(days: 90),
+                    final target = int.tryParse(targetCtrl.text.trim()) ?? -1;
+                    final savedText = savedCtrl.text.trim();
+                    final saved = savedText.isEmpty
+                        ? 0
+                        : (int.tryParse(savedText) ?? -1);
+                    if (name.isEmpty ||
+                        name.length > 100 ||
+                        target <= 0 ||
+                        target > _maxGoalRupees ||
+                        saved < 0 ||
+                        saved > _maxGoalRupees) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Enter a goal name, positive target, and valid non-negative saved amount.',
                           ),
-                          createdAt: DateTime.now(),
                         ),
                       );
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _loadData();
+                      return;
                     }
+                    await _repo.addGoal(
+                      SavingsGoal(
+                        name: name,
+                        targetAmountPaise: target * 100,
+                        savedAmountPaise: saved * 100,
+                        targetDate: DateTime.now().add(
+                          const Duration(days: 90),
+                        ),
+                        createdAt: DateTime.now(),
+                      ),
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadData();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF7F3DFF),
@@ -165,7 +187,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -175,45 +198,47 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0E0E0),
-                    borderRadius: BorderRadius.circular(2),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Add money to ${goal.name}',
-                style: GoogleFonts.inter(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF212325),
+                const SizedBox(height: 18),
+                Text(
+                  'Add money to ${goal.name}',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Current progress: ${CurrencyFormatter.formatPaise(goal.savedAmountPaise)} / ${CurrencyFormatter.formatPaise(goal.targetAmountPaise)}',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: const Color(0xFF91919F),
+                const SizedBox(height: 8),
+                Text(
+                  'Current progress: ${CurrencyFormatter.formatPaise(goal.savedAmountPaise)} / ${CurrencyFormatter.formatPaise(goal.targetAmountPaise)}',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
               const SizedBox(height: 16),
               TextField(
                 controller: amountCtrl,
@@ -234,11 +259,19 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                 child: ElevatedButton(
                   onPressed: () async {
                     final amount = int.tryParse(amountCtrl.text.trim()) ?? 0;
-                    if (amount > 0 && goal.id != null) {
-                      await _repo.addMoneyToGoal(goal.id!, amount * 100);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _loadData();
+                    if (amount <= 0 ||
+                        amount > _maxGoalRupees ||
+                        goal.id == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Enter a valid positive amount.'),
+                        ),
+                      );
+                      return;
                     }
+                    await _repo.addMoneyToGoal(goal.id!, amount * 100);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadData();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF7F3DFF),
@@ -260,21 +293,24 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final pct = (_overallProgress * 100).toStringAsFixed(1);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -282,14 +318,14 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -440,7 +476,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                             ),
@@ -451,7 +487,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F1FA),
+                                color: scheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -459,7 +495,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF91919F),
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
@@ -472,7 +508,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                     ],
@@ -488,7 +524,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                           'No savings goals created yet. Tap + to add one!',
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -498,10 +534,10 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _evaluations.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
+                      separatorBuilder: (_, index) => const SizedBox(height: 14),
                       itemBuilder: (context, i) {
                         final item = _evaluations[i];
-                        return _buildGoalCard(item);
+                        return _buildGoalCard(item, scheme);
                       },
                     ),
                   const SizedBox(height: 20),
@@ -510,9 +546,9 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFBF9FF),
+                      color: scheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFEEE5FF)),
+                      border: Border.all(color: scheme.primaryContainer),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,13 +556,13 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                         Container(
                           width: 34,
                           height: 34,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEEE5FF),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.lightbulb_outline_rounded,
-                            color: Color(0xFF7F3DFF),
+                            color: scheme.primary,
                             size: 18,
                           ),
                         ),
@@ -540,7 +576,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -548,7 +584,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                                 'Save ${CurrencyFormatter.formatPaise(80000)} more this month to stay on track for Emergency fund.',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  color: const Color(0xFF91919F),
+                                  color: scheme.onSurfaceVariant,
                                   height: 1.3,
                                 ),
                               ),
@@ -563,7 +599,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
               ),
             ),
       bottomSheet: Container(
-        color: Colors.white,
+        color: scaffoldBg,
         padding: const EdgeInsets.all(20),
         child: SizedBox(
           width: double.infinity,
@@ -592,12 +628,10 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     );
   }
 
-  Widget _buildGoalCard(SavingsGoalEvaluation item) {
+  Widget _buildGoalCard(SavingsGoalEvaluation item, ColorScheme scheme) {
     final pct = (item.progress * 100).round();
     final isBehind = !item.onTrack;
-    final ringColor = isBehind
-        ? const Color(0xFFFCAC12)
-        : const Color(0xFF7F3DFF);
+    final ringColor = isBehind ? const Color(0xFFFCAC12) : scheme.primary;
 
     return InkWell(
       onTap: () => _showAddMoneySheet(item.goal),
@@ -605,9 +639,9 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFF1F1FA)),
+          border: Border.all(color: scheme.outlineVariant),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -631,7 +665,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                       child: CircularProgressIndicator(
                         value: item.progress,
                         strokeWidth: 4,
-                        backgroundColor: const Color(0xFFF1F1FA),
+                        backgroundColor: scheme.surfaceContainerHighest,
                         valueColor: AlwaysStoppedAnimation(ringColor),
                       ),
                     ),
@@ -640,7 +674,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF212325),
+                        color: scheme.onSurface,
                       ),
                     ),
                   ],
@@ -661,7 +695,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF212325),
+                                color: scheme.onSurface,
                               ),
                             ),
                           ),
@@ -684,7 +718,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                         'Target: ${item.goal.targetDate.day} Dec ${item.goal.targetDate.year}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -697,7 +731,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
               text: TextSpan(
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: const Color(0xFF212325),
+                  color: scheme.onSurface,
                 ),
                 children: [
                   TextSpan(
@@ -709,7 +743,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                   TextSpan(
                     text:
                         ' of ${CurrencyFormatter.formatPaise(item.goal.targetAmountPaise)}',
-                    style: GoogleFonts.inter(color: const Color(0xFF91919F)),
+                    style: GoogleFonts.inter(color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -718,16 +752,16 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8F7FC),
+                color: scheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.calendar_today_outlined,
                     size: 12,
-                    color: Color(0xFF7F3DFF),
+                    color: scheme.primary,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -735,7 +769,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                 ],

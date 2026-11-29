@@ -76,10 +76,11 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         top: 12,
@@ -95,7 +96,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0E0E0),
+                  color: scheme.outlineVariant,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -113,7 +114,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                   GestureDetector(
@@ -123,7 +124,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                     ),
                   ),
@@ -146,7 +147,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF212325),
+                          color: scheme.onSurface,
                         ),
                       ),
                       Text(
@@ -157,7 +158,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                                   : 'Last 30 days'),
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -197,7 +198,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF91919F),
+                      color: scheme.onSurfaceVariant,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -225,8 +226,8 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: selected
-                                ? const Color(0xFF7F3DFF)
-                                : const Color(0xFFF1F1FA),
+                                ? scheme.primary
+                                : scheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Row(
@@ -236,8 +237,8 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                                 icon,
                                 size: 14,
                                 color: selected
-                                    ? Colors.white
-                                    : const Color(0xFF7F3DFF),
+                                    ? scheme.onPrimary
+                                    : scheme.primary,
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -248,16 +249,16 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: selected
-                                      ? Colors.white
-                                      : const Color(0xFF212325),
+                                      ? scheme.onPrimary
+                                      : scheme.onSurface,
                                 ),
                               ),
                               if (selected) ...[
                                 const SizedBox(width: 4),
-                                const Icon(
+                                Icon(
                                   Icons.check,
                                   size: 14,
-                                  color: Colors.white,
+                                  color: scheme.onPrimary,
                                 ),
                               ],
                             ],
@@ -282,7 +283,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -308,8 +309,8 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: selected
-                                ? const Color(0xFF7F3DFF)
-                                : const Color(0xFFF1F1FA),
+                                ? scheme.primary
+                                : scheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Row(
@@ -319,8 +320,8 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                                 Icons.account_balance_outlined,
                                 size: 14,
                                 color: selected
-                                    ? Colors.white
-                                    : const Color(0xFF7F3DFF),
+                                    ? scheme.onPrimary
+                                    : scheme.primary,
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -331,16 +332,16 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: selected
-                                      ? Colors.white
-                                      : const Color(0xFF212325),
+                                      ? scheme.onPrimary
+                                      : scheme.onSurface,
                                 ),
                               ),
                               if (selected) ...[
                                 const SizedBox(width: 4),
-                                const Icon(
+                                Icon(
                                   Icons.check,
                                   size: 14,
-                                  color: Colors.white,
+                                  color: scheme.onPrimary,
                                 ),
                               ],
                             ],
@@ -365,7 +366,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -373,15 +374,15 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F1FA),
+                      color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.search_rounded,
                           size: 18,
-                          color: Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -418,7 +419,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEEE5FF),
+                            color: scheme.primaryContainer,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Row(
@@ -429,17 +430,17 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF7F3DFF),
+                                  color: scheme.primary,
                                 ),
                               ),
                               const SizedBox(width: 6),
                               GestureDetector(
                                 onTap: () =>
                                     setState(() => _merchants.remove(m)),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.close_rounded,
                                   size: 14,
-                                  color: Color(0xFF7F3DFF),
+                                  color: scheme.primary,
                                 ),
                               ),
                             ],
@@ -464,7 +465,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF212325),
+                      color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -472,7 +473,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                     height: 44,
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F1FA),
+                      color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: Row(
@@ -500,7 +501,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                       child: OutlinedButton(
                         onPressed: _reset,
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFFEEE5FF),
+                          backgroundColor: scheme.primaryContainer,
                           side: BorderSide.none,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -511,7 +512,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF7F3DFF),
+                            color: scheme.primary,
                           ),
                         ),
                       ),
@@ -565,13 +566,14 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
   }
 
   Widget _datePill(String label, String value, {IconData? icon}) {
+    final scheme = Theme.of(context).colorScheme;
     final selected = _dateRange == value;
     return GestureDetector(
       onTap: () => setState(() => _dateRange = value),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF7F3DFF) : const Color(0xFFF1F1FA),
+          color: selected ? scheme.primary : scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -581,7 +583,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
               Icon(
                 icon,
                 size: 14,
-                color: selected ? Colors.white : const Color(0xFF212325),
+                color: selected ? scheme.onPrimary : scheme.onSurface,
               ),
               const SizedBox(width: 4),
             ],
@@ -590,7 +592,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
               style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? Colors.white : const Color(0xFF212325),
+                color: selected ? scheme.onPrimary : scheme.onSurface,
               ),
             ),
           ],
@@ -600,6 +602,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
   }
 
   Widget _typePill(String label, String value) {
+    final scheme = Theme.of(context).colorScheme;
     final selected = _transactionType == value;
     return Expanded(
       child: GestureDetector(
@@ -607,7 +610,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF7F3DFF) : Colors.transparent,
+            color: selected ? scheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Text(
@@ -615,7 +618,7 @@ class _TransactionFiltersSheetState extends State<TransactionFiltersSheet> {
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? Colors.white : const Color(0xFF91919F),
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
             ),
           ),
         ),

@@ -88,13 +88,16 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -102,14 +105,14 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -135,15 +138,15 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                   const SizedBox(height: 20),
 
                   // Donut chart card
-                  _buildDonutCard(),
+                  _buildDonutCard(scheme),
                   const SizedBox(height: 28),
 
                   // Previous-period comparison
-                  _buildComparisonSection(),
+                  _buildComparisonSection(scheme, isDark),
                   const SizedBox(height: 28),
 
                   // All categories list
-                  _buildCategoriesList(),
+                  _buildCategoriesList(scheme),
                   const SizedBox(height: 28),
 
                   // Export button
@@ -160,20 +163,20 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.file_upload_outlined,
-                        color: Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                       label: Text(
                         '${'Export'.tr()} ${DateFormat('MMMM').format(_selectedDate)} ${'Breakdown'.tr()}',
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7F3DFF),
+                          color: scheme.primary,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEEE5FF),
+                        backgroundColor: scheme.primaryContainer,
                         side: BorderSide.none,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -188,14 +191,14 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
     );
   }
 
-  Widget _buildDonutCard() {
+  Widget _buildDonutCard(ColorScheme scheme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAFAFD),
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF1F1FA)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         children: [
@@ -210,7 +213,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF212325),
+                    color: scheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -218,7 +221,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                   '${'Total spent in'.tr()} ${DateFormat('MMM').format(_selectedDate)}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF91919F),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -237,9 +240,9 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFF1F1FA)),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -258,7 +261,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF212325),
+                        color: scheme.onSurface,
                       ),
                     ),
                   ],
@@ -271,7 +274,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
     );
   }
 
-  Widget _buildComparisonSection() {
+  Widget _buildComparisonSection(ColorScheme scheme, bool isDark) {
     final comparisonItems = _spends
         .where((s) => s.percentageChange != null)
         .toList();
@@ -286,11 +289,11 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${'vs'.tr()} ${_previousPeriodLabel}',
+                  '${'vs'.tr()} $_previousPeriodLabel',
                   style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF212325),
+                    color: scheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -298,7 +301,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                   'Top spend differences by period'.tr(),
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF91919F),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -306,11 +309,16 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
             Row(
               children: [
                 _legendDot(
-                  const Color(0xFF7F3DFF),
+                  scheme.primary,
                   DateFormat('MMM').format(_selectedDate),
+                  scheme,
                 ),
                 const SizedBox(width: 10),
-                _legendDot(const Color(0xFFD3BDFF), _previousPeriodLabel),
+                _legendDot(
+                  scheme.primary.withValues(alpha: 0.35),
+                  _previousPeriodLabel,
+                  scheme,
+                ),
               ],
             ),
           ],
@@ -329,6 +337,10 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
           final previousBar = maxAmount == 0 ? 0.0 : previousAmount / maxAmount;
           final currentStr = CurrencyFormatter.formatCompact(currentAmount);
           final previousStr = CurrencyFormatter.formatCompact(previousAmount);
+          final higherBg = isDark ? const Color(0xFF381A20) : const Color(0xFFFFECEF);
+          final lowerBg = isDark ? const Color(0xFF143127) : const Color(0xFFE6F7F0);
+          final higherFg = isDark ? const Color(0xFFFF6B76) : const Color(0xFFFD3C4A);
+          final lowerFg = isDark ? const Color(0xFF34D399) : const Color(0xFF00A86B);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -343,7 +355,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF212325),
+                        color: scheme.onSurface,
                       ),
                     ),
                     Container(
@@ -352,9 +364,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: isHigher
-                            ? const Color(0xFFFFECEF)
-                            : const Color(0xFFE6F7F0),
+                        color: isHigher ? higherBg : lowerBg,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -365,9 +375,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                                 ? Icons.arrow_upward_rounded
                                 : Icons.arrow_downward_rounded,
                             size: 11,
-                            color: isHigher
-                                ? const Color(0xFFFD3C4A)
-                                : const Color(0xFF00A86B),
+                            color: isHigher ? higherFg : lowerFg,
                           ),
                           const SizedBox(width: 2),
                           Text(
@@ -375,9 +383,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: isHigher
-                                  ? const Color(0xFFFD3C4A)
-                                  : const Color(0xFF00A86B),
+                              color: isHigher ? higherFg : lowerFg,
                             ),
                           ),
                         ],
@@ -396,9 +402,9 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                             child: LinearProgressIndicator(
                               value: currentBar,
                               minHeight: 6,
-                              backgroundColor: const Color(0xFFF1F1FA),
-                              valueColor: const AlwaysStoppedAnimation(
-                                Color(0xFF7F3DFF),
+                              backgroundColor: scheme.surfaceContainerHighest,
+                              valueColor: AlwaysStoppedAnimation(
+                                scheme.primary,
                               ),
                             ),
                           ),
@@ -408,9 +414,9 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                             child: LinearProgressIndicator(
                               value: previousBar,
                               minHeight: 6,
-                              backgroundColor: const Color(0xFFF1F1FA),
-                              valueColor: const AlwaysStoppedAnimation(
-                                Color(0xFFD3BDFF),
+                              backgroundColor: scheme.surfaceContainerHighest,
+                              valueColor: AlwaysStoppedAnimation(
+                                scheme.primary.withValues(alpha: 0.35),
                               ),
                             ),
                           ),
@@ -426,14 +432,14 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                         Text(
                           previousStr,
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -448,7 +454,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
     );
   }
 
-  Widget _legendDot(Color color, String label) {
+  Widget _legendDot(Color color, String label, ColorScheme scheme) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -462,14 +468,14 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
           label,
           style: GoogleFonts.inter(
             fontSize: 12,
-            color: const Color(0xFF91919F),
+            color: scheme.onSurfaceVariant,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCategoriesList() {
+  Widget _buildCategoriesList(ColorScheme scheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -481,7 +487,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
               style: GoogleFonts.inter(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF212325),
+                color: scheme.onSurface,
               ),
             ),
             Text(
@@ -489,7 +495,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
               style: GoogleFonts.inter(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF91919F),
+                color: scheme.onSurfaceVariant,
                 letterSpacing: 0.5,
               ),
             ),
@@ -500,7 +506,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _spends.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, index) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final item = _spends[index];
             final color = CategoryColors.forCategory(item.category);
@@ -519,9 +525,9 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: scheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFF1F1FA)),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Column(
                   children: [
@@ -538,14 +544,14 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                               Text(
                                 '${item.transactionCount} transactions',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  color: const Color(0xFF91919F),
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -559,7 +565,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF212325),
+                                color: scheme.onSurface,
                               ),
                             ),
                             Text(
@@ -567,16 +573,16 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF7F3DFF),
+                                color: scheme.primary,
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(width: 6),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
                           size: 20,
-                          color: Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ],
                     ),
@@ -586,7 +592,7 @@ class _CategoryAnalyticsScreenState extends State<CategoryAnalyticsScreen> {
                       child: LinearProgressIndicator(
                         value: (item.sharePercentage / 30).clamp(0.05, 1.0),
                         minHeight: 4,
-                        backgroundColor: const Color(0xFFF1F1FA),
+                        backgroundColor: scheme.surfaceContainerHighest,
                         valueColor: AlwaysStoppedAnimation(color),
                       ),
                     ),

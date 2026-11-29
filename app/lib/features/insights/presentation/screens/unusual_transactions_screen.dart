@@ -51,13 +51,16 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -65,14 +68,14 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+          ? Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -89,15 +92,19 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFECEF),
+                          color: isDark
+                              ? const Color(0xFF381A20)
+                              : const Color(0xFFFFECEF),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.warning_amber_rounded,
                               size: 14,
-                              color: Color(0xFFFD3C4A),
+                              color: isDark
+                                  ? const Color(0xFFFF6B76)
+                                  : const Color(0xFFFD3C4A),
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -105,7 +112,9 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFFFD3C4A),
+                                color: isDark
+                                    ? const Color(0xFFFF6B76)
+                                    : const Color(0xFFFD3C4A),
                               ),
                             ),
                           ],
@@ -116,8 +125,8 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF7F3DFF),
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -127,7 +136,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFF7F3DFF),
+                              color: scheme.primary,
                             ),
                           ),
                         ],
@@ -139,7 +148,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                     'Unusual amounts or duplicate charges detected outside your regular spending behavior.',
                     style: GoogleFonts.inter(
                       fontSize: 13,
-                      color: const Color(0xFF91919F),
+                      color: scheme.onSurfaceVariant,
                       height: 1.4,
                     ),
                   ),
@@ -162,14 +171,14 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF212325),
+                                color: scheme.onSurface,
                               ),
                             ),
                             Text(
                               'All spending aligns with your normal patterns.',
                               style: GoogleFonts.inter(
                                 fontSize: 13,
-                                color: const Color(0xFF91919F),
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -181,8 +190,9 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _flags.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 16),
-                      itemBuilder: (context, i) => _buildUnusualCard(_flags[i]),
+                      separatorBuilder: (_, index) => const SizedBox(height: 16),
+                      itemBuilder: (context, i) =>
+                          _buildUnusualCard(_flags[i], scheme),
                     ),
                   const SizedBox(height: 24),
 
@@ -190,17 +200,17 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.shield_outlined,
                         size: 16,
-                        color: Color(0xFF91919F),
+                        color: scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'We compare each payment with your recent average.',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -212,7 +222,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
     );
   }
 
-  Widget _buildUnusualCard(UnusualFlag flag) {
+  Widget _buildUnusualCard(UnusualFlag flag, ColorScheme scheme) {
     final isDuplicate = flag.reason.toLowerCase().contains('duplicate');
     final isSpike = flag.reason.contains('3x');
     final accentColor = isSpike
@@ -221,9 +231,9 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1F1FA)),
+        border: Border.all(color: scheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -259,7 +269,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF212325),
+                                    color: scheme.onSurface,
                                   ),
                                 ),
                                 Text(
@@ -268,7 +278,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                                   ).format(flag.occurredAt ?? flag.createdAt),
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
-                                    color: const Color(0xFF91919F),
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -281,7 +291,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: const Color(0xFF212325),
+                              color: scheme.onSurface,
                             ),
                           ),
                         ],
@@ -296,7 +306,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF6F6F9),
+                          color: scheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -317,7 +327,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF212325),
+                                  color: scheme.onSurface,
                                 ),
                               ),
                             ),
@@ -335,7 +345,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                                 if (flag.id != null) _dismiss(flag.id!);
                               },
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: const Color(0xFFEEE5FF),
+                                backgroundColor: scheme.primaryContainer,
                                 side: BorderSide.none,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
@@ -349,7 +359,7 @@ class _UnusualTransactionsScreenState extends State<UnusualTransactionsScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF7F3DFF),
+                                  color: scheme.primary,
                                 ),
                               ),
                             ),

@@ -123,15 +123,18 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final filterCount = _filter.activeFilterCount;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF212325)),
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -139,7 +142,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF212325),
+            color: scheme.onSurface,
           ),
         ),
         centerTitle: true,
@@ -156,15 +159,15 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                     height: 48,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F1FA),
+                      color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.search_rounded,
                           size: 20,
-                          color: Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -174,7 +177,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF212325),
+                              color: scheme.onSurface,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Search transactions...'.tr(),
@@ -189,10 +192,10 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                               _queryCtrl.clear();
                               _search();
                             },
-                            child: const Icon(
+                            child: Icon(
                               Icons.cancel,
                               size: 16,
-                              color: Color(0xFF91919F),
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -209,12 +212,12 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEE5FF),
+                          color: scheme.primaryContainer,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.tune_rounded,
-                          color: Color(0xFF7F3DFF),
+                          color: scheme.primary,
                           size: 22,
                         ),
                       ),
@@ -226,8 +229,8 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                         child: Container(
                           width: 18,
                           height: 18,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF7F3DFF),
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
@@ -236,7 +239,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: scheme.onPrimary,
                             ),
                           ),
                         ),
@@ -263,7 +266,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                           () => _filter = _filter.copyWith(dateRange: '30days'),
                         );
                         _search();
-                      }),
+                      }, scheme),
                     ..._filter.categories.map(
                       (c) => _activeFilterChip(c, () {
                         final updated = Set<String>.from(_filter.categories)
@@ -272,7 +275,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                           () => _filter = _filter.copyWith(categories: updated),
                         );
                         _search();
-                      }),
+                      }, scheme),
                     ),
                     ..._filter.merchants.map(
                       (m) => _activeFilterChip(m, () {
@@ -282,7 +285,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                           () => _filter = _filter.copyWith(merchants: updated),
                         );
                         _search();
-                      }),
+                      }, scheme),
                     ),
                     TextButton(
                       onPressed: () {
@@ -297,7 +300,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -309,7 +312,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
           // Summary row: N transactions · ₹Amount | Filtered view
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            color: const Color(0xFFFAFAFD),
+            color: scheme.surfaceContainerLow,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -318,15 +321,15 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF212325),
+                    color: scheme.onSurface,
                   ),
                 ),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.swap_horiz_rounded,
                       size: 16,
-                      color: Color(0xFF7F3DFF),
+                      color: scheme.primary,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -334,7 +337,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF7F3DFF),
+                        color: scheme.primary,
                       ),
                     ),
                   ],
@@ -346,18 +349,18 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
           // Transaction Timeline List
           Expanded(
             child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF7F3DFF)),
+                ? Center(
+                    child: CircularProgressIndicator(color: scheme.primary),
                   )
                 : _results.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.search_off_rounded,
                           size: 48,
-                          color: Color(0xFF91919F),
+                          color: scheme.onSurfaceVariant,
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -365,7 +368,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                       ],
@@ -378,7 +381,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                     ),
                     children: [
                       for (final entry in _groupedResults.entries) ...[
-                        _buildDateGroup(entry.key, entry.value),
+                        _buildDateGroup(entry.key, entry.value, scheme, isDark),
                         const SizedBox(height: 18),
                       ],
                       const SizedBox(height: 24),
@@ -389,14 +392,14 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                             Container(
                               width: 22,
                               height: 22,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEEE5FF),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.check,
                                 size: 14,
-                                color: Color(0xFF7F3DFF),
+                                color: scheme.primary,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -404,7 +407,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                               'All matching entries loaded',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: const Color(0xFF91919F),
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -419,12 +422,16 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
     );
   }
 
-  Widget _activeFilterChip(String label, VoidCallback onRemove) {
+  Widget _activeFilterChip(
+    String label,
+    VoidCallback onRemove,
+    ColorScheme scheme,
+  ) {
     return Container(
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEE5FF),
+        color: scheme.primaryContainer,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -435,16 +442,16 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF7F3DFF),
+              color: scheme.primary,
             ),
           ),
           const SizedBox(width: 4),
           GestureDetector(
             onTap: onRemove,
-            child: const Icon(
+            child: Icon(
               Icons.close_rounded,
               size: 14,
-              color: Color(0xFF7F3DFF),
+              color: scheme.primary,
             ),
           ),
         ],
@@ -452,7 +459,12 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
     );
   }
 
-  Widget _buildDateGroup(String title, List<InsightTransaction> items) {
+  Widget _buildDateGroup(
+    String title,
+    List<InsightTransaction> items,
+    ColorScheme scheme,
+    bool isDark,
+  ) {
     if (items.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -463,7 +475,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
           style: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF91919F),
+            color: scheme.onSurfaceVariant,
             letterSpacing: 0.5,
           ),
         ),
@@ -472,19 +484,21 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, index) => const SizedBox(height: 10),
           itemBuilder: (context, i) {
             final t = items[i];
             final color = CategoryColors.forCategory(t.category);
             final icon = CategoryColors.iconForCategory(t.category);
             final isCredit = !t.isDebit;
+            final creditColor =
+                isDark ? const Color(0xFF34D399) : const Color(0xFF00A86B);
 
             return Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFF1F1FA)),
+                border: Border.all(color: scheme.outlineVariant),
               ),
               child: Row(
                 children: [
@@ -493,13 +507,15 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                     height: 42,
                     decoration: BoxDecoration(
                       color: isCredit
-                          ? const Color(0xFFE6F7F0)
+                          ? (isDark
+                              ? const Color(0xFF143127)
+                              : const Color(0xFFE6F7F0))
                           : color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       isCredit ? Icons.account_balance_wallet_outlined : icon,
-                      color: isCredit ? const Color(0xFF00A86B) : color,
+                      color: isCredit ? creditColor : color,
                       size: 20,
                     ),
                   ),
@@ -513,7 +529,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF212325),
+                            color: scheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -521,7 +537,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                           '${t.account ?? 'Account'} · ${t.subtitle ?? t.category}',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: const Color(0xFF91919F),
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -532,9 +548,7 @@ class _TransactionSearchScreenState extends State<TransactionSearchScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: isCredit
-                          ? const Color(0xFF00A86B)
-                          : const Color(0xFF212325),
+                      color: isCredit ? creditColor : scheme.onSurface,
                     ),
                   ),
                 ],
