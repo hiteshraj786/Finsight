@@ -54,3 +54,17 @@ class AppColors {
   // Account Card
   static const Color accountCardPurple = Color(0xFF7F3DFF);
 }
+
+/// Theme-aware surface and typography accessors on [BuildContext] so light-mode
+/// legacy widgets can adopt Dark Mode without hardcoded white/black literals.
+extension AppThemeColorsX on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  ColorScheme get colorScheme => Theme.of(this).colorScheme;
+  Color get cardSurface => colorScheme.surfaceContainerLow;
+  Color get subtleSurface => colorScheme.surfaceContainerHigh;
+  Color get borderColor => colorScheme.outlineVariant;
+  Color get textPrimary => colorScheme.onSurface;
+  Color get textSecondary => colorScheme.onSurfaceVariant;
+
+  Color adaptiveTint(Color light, Color dark) => isDark ? dark : light;
+}

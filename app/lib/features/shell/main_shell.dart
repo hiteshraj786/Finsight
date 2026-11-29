@@ -18,6 +18,7 @@ import '../sms/presentation/screens/new_transaction_popup_sheet.dart';
 import '../sms/presentation/screens/sms_shell_screen.dart';
 import '../sms/presentation/screens/transaction_detail_sheet.dart';
 import '../sms/services/sms_sync_service.dart';
+import '../sms/services/payment_notification_service.dart';
 import '../sms/services/payment_popup.dart';
 import '../insights/presentation/screens/insights_home_screen.dart';
 
@@ -57,7 +58,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Activity'.tr(),
@@ -143,16 +144,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: scheme.surface,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: scheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -160,12 +154,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: scheme.primaryContainer,
               borderRadius: BorderRadius.circular(15),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.sms_rounded,
-              color: AppColors.primary,
+              color: scheme.primary,
               size: 26,
             ),
           ),
@@ -190,7 +184,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     fontWeight: FontWeight.w600,
                     color: pendingCount > 0
                         ? AppColors.secondary
-                        : AppColors.textSecondary,
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -199,8 +193,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
           FilledButton.tonal(
             onPressed: _openSmsReview,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primaryLight,
-              foregroundColor: AppColors.primary,
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -214,7 +208,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                    color: scheme.onPrimaryContainer,
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -267,7 +261,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
               subtitle,
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -301,6 +295,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialTab;
+    unawaited(_syncService.attach());
+    unawaited(PaymentNotificationService.instance.attach());
     _syncService.popups.addListener(_onPopupQueueChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showQueuedPopup();
@@ -311,6 +307,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   void dispose() {
     _syncService.popups.removeListener(_onPopupQueueChanged);
+    PaymentNotificationService.instance.detach();
+    _syncService.detach();
     super.dispose();
   }
 
@@ -404,9 +402,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
     // React to language + currency changes so the bottom bar labels update.
     return ValueListenableBuilder<String>(
       valueListenable: LanguageService.selectedLanguage,
-      builder: (context, _, __) => ValueListenableBuilder<String>(
+      builder: (context, _, child) => ValueListenableBuilder<String>(
         valueListenable: CurrencyService.selected,
-        builder: (context, _, __) {
+        builder: (context, _, child2) {
           final scheme = Theme.of(context).colorScheme;
           return Scaffold(
             body: IndexedStack(
@@ -472,7 +470,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           children: [
             Icon(
               icon,
-              color: active ? AppColors.primary : scheme.onSurfaceVariant,
+              color: active ? scheme.primary : scheme.onSurfaceVariant,
               size: 23,
             ),
             const SizedBox(height: 4),
@@ -480,7 +478,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
               label,
               style: GoogleFonts.inter(
                 fontSize: 10.5,
-                color: active ? AppColors.primary : scheme.onSurfaceVariant,
+                color: active ? scheme.primary : scheme.onSurfaceVariant,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               ),
             ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/category_icons.dart';
-import '../../core/theme/app_colors.dart';
 import '../../data/models/category_definition.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../services/categories/category_registry.dart';
@@ -737,7 +736,8 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
             FilledButton(
               onPressed: _saving ? null : _save,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: p3.brandFg,
+                foregroundColor: Colors.white,
                 minimumSize: Size.fromHeight(p3.minTouchTarget),
               ),
               child: _saving

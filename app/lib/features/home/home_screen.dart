@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -7,6 +9,9 @@ import '../../core/services/language_service.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/bank_logo.dart';
+import '../sms/data/transaction_repository.dart';
+import '../sms/models/parsed_transaction.dart';
+import '../sms/presentation/screens/transaction_detail_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,37 +21,91 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Future<FinanceDashboardData> _dashboard;
+  final TransactionRepository _repository = TransactionRepository();
+  FinanceDashboardData? _data;
+  bool _loading = true;
+  bool _hasError = false;
   bool _showBalance = true;
   bool _showAllTransactions = false;
+  StreamSubscription<List<ParsedTransaction>>? _txSubscription;
 
   @override
   void initState() {
     super.initState();
-    _dashboard = FinanceDataService.loadDashboard();
+    _load(showSpinner: true);
+    _txSubscription = _repository.watchAll().listen((_) {
+      if (mounted) unawaited(_load(showSpinner: false));
+    });
+    FinanceDataService.changes.addListener(_onFinanceDataChanged);
   }
 
-  Future<void> _refresh() async {
-    setState(() => _dashboard = FinanceDataService.loadDashboard());
-    await _dashboard;
+  void _onFinanceDataChanged() {
+    if (mounted) unawaited(_load(showSpinner: false));
+  }
+
+  @override
+  void dispose() {
+    _txSubscription?.cancel();
+    FinanceDataService.changes.removeListener(_onFinanceDataChanged);
+    super.dispose();
+  }
+
+  Future<void> _load({bool showSpinner = false}) async {
+    if (showSpinner && mounted) {
+      setState(() {
+        _loading = true;
+        _hasError = false;
+      });
+    }
+    try {
+      final result = await FinanceDataService.loadDashboard();
+      if (!mounted) return;
+      setState(() {
+        _data = result;
+        _loading = false;
+        _hasError = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _hasError = _data == null;
+      });
+    }
+  }
+
+  Future<void> _refresh() => _load(showSpinner: _data == null);
+
+  Future<void> _openTransactionEditor(FinanceTransaction tx) async {
+    final localId = int.tryParse(tx.id);
+    if (localId == null) return;
+    final parsed = await _repository.findById(localId);
+    if (parsed == null || !mounted) return;
+    await TransactionDetailSheet.show(
+      context,
+      transaction: parsed,
+      repository: _repository,
+      onSaved: () => unawaited(_load(showSpinner: false)),
+    );
   }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: LanguageService.selectedLanguage,
-    builder: (context, _, __) => ValueListenableBuilder<String>(
+    builder: (context, _, child) => ValueListenableBuilder<String>(
       valueListenable: CurrencyService.selected,
       builder: (context, _, child) => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
-          child: FutureBuilder<FinanceDashboardData>(
-            future: _dashboard,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
+          child: Builder(
+            builder: (context) {
+              if (_loading && _data == null) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.hasError) return _ErrorState(onRetry: _refresh);
-              final data = snapshot.data!;
+              if (_hasError && _data == null) {
+                return _ErrorState(onRetry: () => _load(showSpinner: true));
+              }
+              final data = _data!;
               if (data.accounts.isEmpty) return const _EmptyState();
               return RefreshIndicator(
                 onRefresh: _refresh,
@@ -93,10 +152,10 @@ class _HomeScreenState extends State<HomeScreen> {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+            color: scheme.primaryContainer,
             borderRadius: BorderRadius.circular(15),
           ),
-          child: const Icon(Icons.auto_graph_rounded, color: AppColors.primary),
+          child: Icon(Icons.auto_graph_rounded, color: scheme.primary),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -216,7 +275,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       children: [
         ...visibleTransactions.map(
-          (transaction) => _TransactionRow(transaction: transaction),
+          (transaction) => _TransactionRow(
+            transaction: transaction,
+            onTap: () => _openTransactionEditor(transaction),
+          ),
         ),
         if (hasMore) ...[
           const SizedBox(height: 4),
@@ -241,7 +303,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: scheme.primary,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -250,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: AppColors.primary,
+                    color: scheme.primary,
                   ),
                 ],
               ),
@@ -266,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: accounts.length,
-      separatorBuilder: (_, __) => const SizedBox(width: 12),
+      separatorBuilder: (_, index) => const SizedBox(width: 12),
       itemBuilder: (_, index) => _AccountCard(account: accounts[index]),
     ),
   );
@@ -276,7 +338,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF2ED),
+        color: context.adaptiveTint(
+          const Color(0xFFFFF2ED),
+          const Color(0xFF33201B),
+        ),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
@@ -313,7 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _TransactionRow extends StatelessWidget {
   final FinanceTransaction transaction;
-  const _TransactionRow({required this.transaction});
+  final VoidCallback? onTap;
+  const _TransactionRow({required this.transaction, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -322,53 +388,57 @@ class _TransactionRow extends StatelessWidget {
     final date = transaction.occurredAt;
     final time =
         '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: (credited ? AppColors.success : AppColors.warning)
-                .withValues(alpha: .14),
-            child: Icon(
-              credited ? Icons.south_west_rounded : Icons.north_east_rounded,
-              color: credited ? AppColors.success : AppColors.warning,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: (credited ? AppColors.success : AppColors.warning)
+                  .withValues(alpha: .14),
+              child: Icon(
+                credited ? Icons.south_west_rounded : Icons.north_east_rounded,
+                color: credited ? AppColors.success : AppColors.warning,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  transaction.merchant,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  transaction.category?.isNotEmpty == true
-                      ? '${transaction.category} · $time'
-                      : time,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    transaction.merchant,
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700),
                   ),
-                ),
-              ],
+                  Text(
+                    transaction.category?.isNotEmpty == true
+                        ? '${transaction.category} · $time'
+                        : time,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Text(
-            '${credited ? '+' : '-'} ${_currency(transaction.amount)}',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w800,
-              color: credited ? AppColors.success : scheme.onSurface,
+            Text(
+              '${credited ? '+' : '-'} ${_currency(transaction.amount)}',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w800,
+                color: credited ? AppColors.success : scheme.onSurface,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -411,7 +481,7 @@ class _AccountCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 4),
@@ -430,70 +500,76 @@ class _AccountCard extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.account_balance_outlined,
-            size: 52,
-            color: AppColors.primary,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No accounts yet'.tr(),
-            style: GoogleFonts.inter(fontSize: 21, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Add a bank, wallet, or credit card to start tracking your finances.'
-                .tr(),
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              color: AppColors.textSecondary,
-              height: 1.4,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.account_balance_outlined,
+              size: 52,
+              color: scheme.primary,
             ),
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.pushNamed(context, AppRoutes.addAccount),
-            icon: const Icon(Icons.add),
-            label: Text('Add new account'.tr()),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              'No accounts yet'.tr(),
+              style: GoogleFonts.inter(fontSize: 21, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add a bank, wallet, or credit card to start tracking your finances.'
+                  .tr(),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.pushNamed(context, AppRoutes.addAccount),
+              icon: const Icon(Icons.add),
+              label: Text('Add new account'.tr()),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ErrorState extends StatelessWidget {
   final Future<void> Function() onRetry;
   const _ErrorState({required this.onRetry});
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 52,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'We could not load your data',
-            style: GoogleFonts.inter(fontSize: 21, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 52,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'We could not load your data',
+              style: GoogleFonts.inter(fontSize: 21, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _NoRecords extends StatelessWidget {

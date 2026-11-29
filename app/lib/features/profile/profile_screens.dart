@@ -10,6 +10,7 @@ import '../../core/services/pin_service.dart';
 import '../../core/services/profile_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/local_backup_service.dart';
+import '../../core/services/local_data_wiper.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bank_logo.dart';
@@ -95,12 +96,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (confirmed != true) return;
+    final uid = AuthService.currentUser?.id;
+    if (uid != null && uid.isNotEmpty) {
+      await LocalDataWiper.recordOwner(uid);
+    }
     await AuthService.signOut();
     await PinService.clearAll();
-    if (mounted)
+    if (mounted) {
       Navigator.of(
         context,
       ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+    }
   }
 
   void _message(String value, {bool error = false}) =>
@@ -114,16 +120,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: LanguageService.selectedLanguage,
-    builder: (context, _, __) => ValueListenableBuilder<String>(
+    builder: (context, _, child) => ValueListenableBuilder<String>(
       valueListenable: CurrencyService.selected,
-      builder: (context, _, __) => Scaffold(
+      builder: (context, _, child2) => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
           child: FutureBuilder<UserProfile>(
             future: _profile,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done)
+              if (snapshot.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
+              }
               if (snapshot.hasError) return _ProfileError(onRetry: _reload);
               final profile = snapshot.data!;
               final displayName = _displayNameOverride ?? profile.displayName;
@@ -192,7 +199,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _MenuItem(
                           Icons.account_balance_wallet_outlined,
                           'Account'.tr(),
-                          AppColors.primary,
+                          Theme.of(context).colorScheme.primary,
                           () async {
                             await Navigator.pushNamed(context, AppRoutes.accounts);
                             _reload();
@@ -201,7 +208,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _MenuItem(
                           Icons.settings_outlined,
                           'Settings'.tr(),
-                          AppColors.primary,
+                          Theme.of(context).colorScheme.primary,
                           () async {
                             await Navigator.pushNamed(context, AppRoutes.settings);
                             _reload();
@@ -210,7 +217,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _MenuItem(
                           Icons.file_upload_outlined,
                           'Export Data'.tr(),
-                          AppColors.primary,
+                          Theme.of(context).colorScheme.primary,
                           () => Navigator.pushNamed(context, AppRoutes.exportData),
                         ),
                         _MenuItem(
@@ -277,7 +284,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: LanguageService.selectedLanguage,
-    builder: (context, _, __) => ValueListenableBuilder<String>(
+    builder: (context, _, child) => ValueListenableBuilder<String>(
       valueListenable: CurrencyService.selected,
       builder: (context, _, child) => Scaffold(
         appBar: AppBar(title: Text('Account'.tr())),
@@ -327,7 +334,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             ),
                             const SizedBox(height: 24),
                             if (accounts.isEmpty)
-                              _emptyCard(
+                              _EmptyCard(
                                 'No accounts yet'.tr(),
                                 'Add a bank, wallet, or credit card to start tracking your finances.'.tr(),
                               )
@@ -565,7 +572,7 @@ class _AccountEditorScreenState extends State<AccountEditorScreen> {
                     ),
                     const SizedBox(height: 14),
                     DropdownButtonFormField(
-                      value: _type,
+                      initialValue: _type,
                       items: _types.entries
                           .map(
                             (entry) => DropdownMenuItem(
@@ -587,7 +594,7 @@ class _AccountEditorScreenState extends State<AccountEditorScreen> {
                     ),
                     const SizedBox(height: 14),
                     DropdownButtonFormField(
-                      value: _currency,
+                      initialValue: _currency,
                       items: _currencies
                           .map(
                             (value) => DropdownMenuItem(
@@ -675,10 +682,12 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     body: FutureBuilder<_AccountDetail>(
       future: _detail,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done)
+        if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
+        }
         if (snapshot.hasError) return _ProfileError(onRetry: _refresh);
         final detail = snapshot.data!;
+        final scheme = Theme.of(context).colorScheme;
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
@@ -689,7 +698,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               Text(
                 detail.account.providerName,
                 textAlign: TextAlign.center,
-                style: _style(24, AppColors.textPrimary, FontWeight.w800),
+                style: _style(24, scheme.onSurface, FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(
@@ -698,13 +707,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   currency: detail.account.currency,
                 ),
                 textAlign: TextAlign.center,
-                style: _style(34, AppColors.textPrimary, FontWeight.w800),
+                style: _style(34, scheme.onSurface, FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
                 '${detail.account.displayType} · ${detail.account.maskedAccountNumber}',
                 textAlign: TextAlign.center,
-                style: _style(13, AppColors.textSecondary, FontWeight.w500),
+                style: _style(13, scheme.onSurfaceVariant, FontWeight.w500),
               ),
               const SizedBox(height: 22),
               OutlinedButton.icon(
@@ -724,11 +733,11 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               const SizedBox(height: 28),
               Text(
                 'Activity',
-                style: _style(19, AppColors.textPrimary, FontWeight.w800),
+                style: _style(19, scheme.onSurface, FontWeight.w800),
               ),
               const SizedBox(height: 10),
               if (detail.transactions.isEmpty)
-                _emptyCard(
+                const _EmptyCard(
                   'No transactions yet',
                   'Transactions linked to this account will appear here.',
                 )
@@ -788,15 +797,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: LanguageService.selectedLanguage,
-    builder: (context, _, __) => ValueListenableBuilder<String>(
+    builder: (context, _, child) => ValueListenableBuilder<String>(
       valueListenable: CurrencyService.selected,
-      builder: (context, _, __) => Scaffold(
+      builder: (context, _, child2) => Scaffold(
         appBar: AppBar(title: Text('Settings'.tr())),
         body: FutureBuilder<UserProfile>(
           future: _profile,
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done)
+            if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
+            }
             if (snapshot.hasError) return _ProfileError(onRetry: _refresh);
             final preferences = _visiblePreferences ?? snapshot.data!.preferences;
             return RefreshIndicator(
@@ -926,12 +936,13 @@ class _PreferencePickerScreenState extends State<PreferencePickerScreen> {
     if (widget.kind == PreferenceKind.security && value == 'biometric') {
       final available = await BiometricService.isAvailable();
       if (!available) {
-        if (mounted)
+        if (mounted) {
           _snack(
             context,
             'Biometric unlock is not available on this device.',
             error: true,
           );
+        }
         return;
       }
       final verified = await BiometricService.authenticate(
@@ -975,7 +986,7 @@ class _PreferencePickerScreenState extends State<PreferencePickerScreen> {
     appBar: AppBar(title: Text(_title)),
     body: ListView.separated(
       itemCount: _values.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final value = _values[index];
         final selected = value == _selected;
@@ -989,7 +1000,10 @@ class _PreferencePickerScreenState extends State<PreferencePickerScreen> {
             ),
           ),
           trailing: selected
-              ? const Icon(Icons.check_circle, color: AppColors.primary)
+              ? Icon(
+                  Icons.check_circle,
+                  color: Theme.of(context).colorScheme.primary,
+                )
               : null,
           onTap: () => _select(value),
         );
@@ -1103,11 +1117,12 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
           format: _format,
         );
       }
-      if (mounted)
+      if (mounted) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const ExportCompleteScreen()),
         );
+      }
     } on ProfileException catch (error) {
       if (mounted) _snack(context, error.message, error: true);
     } finally {
@@ -1116,56 +1131,58 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Export Data')),
-    body: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'What data do you want to export?',
-            style: _style(16, AppColors.textPrimary, FontWeight.w600),
-          ),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Export Data')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'What data do you want to export?',
+              style: _style(16, scheme.onSurface, FontWeight.w600),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField(
+              initialValue: _scope,
+              items: ExportScope.values
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(_scopeLabel(value)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _scope = value!),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'When date range?',
+              style: _style(16, scheme.onSurface, FontWeight.w600),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField(
+              initialValue: _range,
+              items: ExportRange.values
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(_rangeLabel(value)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _range = value!),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'What format do you want to export?',
+              style: _style(16, scheme.onSurface, FontWeight.w600),
+            ),
           const SizedBox(height: 10),
           DropdownButtonFormField(
-            value: _scope,
-            items: ExportScope.values
-                .map(
-                  (value) => DropdownMenuItem(
-                    value: value,
-                    child: Text(_scopeLabel(value)),
-                  ),
-                )
-                .toList(),
-            onChanged: (value) => setState(() => _scope = value!),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'When date range?',
-            style: _style(16, AppColors.textPrimary, FontWeight.w600),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField(
-            value: _range,
-            items: ExportRange.values
-                .map(
-                  (value) => DropdownMenuItem(
-                    value: value,
-                    child: Text(_rangeLabel(value)),
-                  ),
-                )
-                .toList(),
-            onChanged: (value) => setState(() => _range = value!),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'What format do you want to export?',
-            style: _style(16, AppColors.textPrimary, FontWeight.w600),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField(
-            value: _format,
+            initialValue: _format,
             items: ExportFormat.values
                 .map(
                   (value) => DropdownMenuItem(
@@ -1186,130 +1203,146 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
       ),
     ),
   );
+  }
 }
 
 class ExportCompleteScreen extends StatelessWidget {
   const ExportCompleteScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 124,
-                height: 124,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(28),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(30),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 124,
+                  height: 124,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: Icon(
+                    Icons.table_chart_outlined,
+                    size: 60,
+                    color: scheme.primary,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.table_chart_outlined,
-                  size: 60,
-                  color: AppColors.primary,
+                const SizedBox(height: 38),
+                Text(
+                  'Your export is ready',
+                  style: _style(25, scheme.onSurface, FontWeight.w800),
                 ),
-              ),
-              const SizedBox(height: 38),
-              Text(
-                'Your export is ready',
-                style: _style(25, AppColors.textPrimary, FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Your financial data file has been prepared. Choose an app in the share sheet to save or send it.',
-                textAlign: TextAlign.center,
-                style: _style(15, AppColors.textSecondary, FontWeight.w400),
-              ),
-              const SizedBox(height: 34),
-              ElevatedButton(
-                onPressed: () => Navigator.of(
-                  context,
-                ).pushNamedAndRemoveUntil(AppRoutes.profile, (_) => false),
-                child: const Text('Back to Profile'),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Text(
+                  'Your financial data file has been prepared. Choose an app in the share sheet to save or send it.',
+                  textAlign: TextAlign.center,
+                  style: _style(15, scheme.onSurfaceVariant, FontWeight.w400),
+                ),
+                const SizedBox(height: 34),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushNamedAndRemoveUntil(AppRoutes.profile, (_) => false),
+                  child: const Text('Back to Profile'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('About FinSight')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Container(
-          width: 72,
-          height: 72,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(22),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('About FinSight')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Icon(
+              Icons.auto_graph_rounded,
+              color: scheme.primary,
+              size: 38,
+            ),
           ),
-          child: const Icon(
-            Icons.auto_graph_rounded,
-            color: AppColors.primary,
-            size: 38,
+          const SizedBox(height: 22),
+          Text('FinSight', style: _style(26, scheme.onSurface, FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+            'Version 1.0.0',
+            style: _style(14, scheme.onSurfaceVariant, FontWeight.w500),
           ),
-        ),
-        const SizedBox(height: 22),
-        Text('FinSight', style: _style(26, AppColors.textPrimary, FontWeight.w800)),
-        const SizedBox(height: 6),
-        Text('Version 1.0.0', style: _style(14, AppColors.textSecondary, FontWeight.w500)),
-        const SizedBox(height: 28),
-        _infoBlock(
-          'Your data',
-          'Account information is private to your signed-in FinSight account. Exports are created only when you request them.',
-        ),
-        const SizedBox(height: 14),
-        _infoBlock(
-          'App lock'.tr(),
-          'Your 4-digit PIN remains on this device and is never saved as readable text.',
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 28),
+          const _InfoBlock(
+            'Your data',
+            'Account information is private to your signed-in FinSight account. Exports are created only when you request them.',
+          ),
+          const SizedBox(height: 14),
+          _InfoBlock(
+            'App lock'.tr(),
+            'Your 4-digit PIN remains on this device and is never saved as readable text.',
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Help')),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      children: [
-        Text('Frequently asked questions', style: _style(20, AppColors.textPrimary, FontWeight.w800)),
-        const SizedBox(height: 12),
-        _helpItem(
-          'How do I add an account?',
-          'Open Profile, select Account, then tap Add new account. Choose a provider, type and current balance.',
-        ),
-        _helpItem(
-          'Why are only the last four digits shown?',
-          'Manual entry never stores a full account number. The last four digits are only a safe label for your account.',
-        ),
-        _helpItem(
-          'How do I export my data?',
-          'From Profile, choose Export Data, select content, date range and format, then use the device share sheet.',
-        ),
-        _helpItem(
-          'How do I change the app lock?',
-          'Open Settings, choose Security and select PIN or biometric unlock when your device supports it.',
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Help')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        children: [
+          Text(
+            'Frequently asked questions',
+            style: _style(20, scheme.onSurface, FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          const _HelpItem(
+            'How do I add an account?',
+            'Open Profile, select Account, then tap Add new account. Choose a provider, type and current balance.',
+          ),
+          const _HelpItem(
+            'Why are only the last four digits shown?',
+            'Manual entry never stores a full account number. The last four digits are only a safe label for your account.',
+          ),
+          const _HelpItem(
+            'How do I export my data?',
+            'From Profile, choose Export Data, select content, date range and format, then use the device share sheet.',
+          ),
+          const _HelpItem(
+            'How do I change the app lock?',
+            'Open Settings, choose Security and select PIN or biometric unlock when your device supports it.',
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AccountDetail {
@@ -1455,23 +1488,26 @@ class _AccountListTile extends StatelessWidget {
   final VoidCallback onTap;
   const _AccountListTile({required this.account, required this.onTap});
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
-    leading: _AccountIcon(account: account),
-    title: Text(
-      account.providerName,
-      style: _style(17, AppColors.textPrimary, FontWeight.w700),
-    ),
-    subtitle: Text(
-      '${account.displayType} · ${account.maskedAccountNumber}',
-      style: _style(12, AppColors.textSecondary, FontWeight.w400),
-    ),
-    trailing: Text(
-      _money(account.latestBalance ?? 0, currency: account.currency),
-      style: _style(16, AppColors.textPrimary, FontWeight.w800),
-    ),
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+      leading: _AccountIcon(account: account),
+      title: Text(
+        account.providerName,
+        style: _style(17, scheme.onSurface, FontWeight.w700),
+      ),
+      subtitle: Text(
+        '${account.displayType} · ${account.maskedAccountNumber}',
+        style: _style(12, scheme.onSurfaceVariant, FontWeight.w400),
+      ),
+      trailing: Text(
+        _money(account.latestBalance ?? 0, currency: account.currency),
+        style: _style(16, scheme.onSurface, FontWeight.w800),
+      ),
+      onTap: onTap,
+    );
+  }
 }
 
 class _ActivityTile extends StatelessWidget {
@@ -1480,19 +1516,21 @@ class _ActivityTile extends StatelessWidget {
   const _ActivityTile({required this.transaction, required this.currency});
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final credit = transaction.direction == TransactionDirection.credit;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFCFCFC),
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.45)),
       ),
       child: Row(
         children: [
           CircleAvatar(
             backgroundColor: (credit ? AppColors.success : AppColors.warning)
-                .withValues(alpha: .13),
+                .withValues(alpha: .16),
             child: Icon(
               credit ? Icons.south_west_rounded : Icons.north_east_rounded,
               color: credit ? AppColors.success : AppColors.warning,
@@ -1505,11 +1543,11 @@ class _ActivityTile extends StatelessWidget {
               children: [
                 Text(
                   transaction.merchant,
-                  style: _style(15, AppColors.textPrimary, FontWeight.w700),
+                  style: _style(15, scheme.onSurface, FontWeight.w700),
                 ),
                 Text(
                   transaction.category ?? 'Transaction',
-                  style: _style(12, AppColors.textSecondary, FontWeight.w400),
+                  style: _style(12, scheme.onSurfaceVariant, FontWeight.w400),
                 ),
               ],
             ),
@@ -1550,7 +1588,7 @@ class _SettingsRow extends StatelessWidget {
               style: _style(14, scheme.onSurfaceVariant, FontWeight.w400),
             ),
           const SizedBox(width: 8),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+          Icon(Icons.chevron_right_rounded, color: scheme.primary),
         ],
       ),
       onTap: onTap,
@@ -1593,48 +1631,51 @@ class _LogoutSheet extends StatelessWidget {
   final VoidCallback onYes;
   const _LogoutSheet({required this.onNo, required this.onYes});
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 44,
-          height: 4,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(4),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 44,
+            height: 4,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(4),
+            ),
           ),
-        ),
-        const SizedBox(height: 25),
-        Text(
-          'Logout?',
-          style: _style(21, AppColors.textPrimary, FontWeight.w800),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Are you sure you want to log out?',
-          style: _style(15, AppColors.textSecondary, FontWeight.w400),
-        ),
-        const SizedBox(height: 28),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(onPressed: onNo, child: const Text('No')),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: ElevatedButton(onPressed: onYes, child: const Text('Yes')),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 25),
+          Text(
+            'Logout?',
+            style: _style(21, scheme.onSurface, FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Are you sure you want to log out?',
+            style: _style(15, scheme.onSurfaceVariant, FontWeight.w400),
+          ),
+          const SizedBox(height: 28),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(onPressed: onNo, child: const Text('No')),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: ElevatedButton(onPressed: onYes, child: const Text('Yes')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 
@@ -1644,28 +1685,31 @@ class _ProfileError extends StatelessWidget {
   final VoidCallback onRetry;
   const _ProfileError({required this.onRetry});
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 48,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'We could not load this page',
-            style: _style(19, AppColors.textPrimary, FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 48,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'We could not load this page',
+              style: _style(19, scheme.onSurface, FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 enum PreferenceKind { currency, language, theme, security }
@@ -1713,25 +1757,35 @@ String _money(double value, {String? currency}) {
 
 TextStyle _style(double size, Color color, FontWeight weight) =>
     GoogleFonts.inter(fontSize: size, color: color, fontWeight: weight);
-Widget _emptyCard(String title, String subtitle) => Container(
-  padding: const EdgeInsets.all(20),
-  decoration: BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(20),
-    border: Border.all(color: AppColors.border),
-  ),
-  child: Column(
-    children: [
-      Text(title, style: _style(18, AppColors.textPrimary, FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text(
-        subtitle,
-        textAlign: TextAlign.center,
-        style: _style(14, AppColors.textSecondary, FontWeight.w400),
+class _EmptyCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  const _EmptyCard(this.title, this.subtitle);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
       ),
-    ],
-  ),
-);
+      child: Column(
+        children: [
+          Text(title, style: _style(18, scheme.onSurface, FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: _style(14, scheme.onSurfaceVariant, FontWeight.w400),
+          ),
+        ],
+      ),
+    );
+  }
+}
 Future<bool?> _confirm(BuildContext context, String title, String message) =>
     showDialog<bool>(
       context: context,
@@ -1757,35 +1811,55 @@ void _snack(BuildContext context, String message, {bool error = false}) =>
         backgroundColor: error ? AppColors.error : AppColors.success,
       ),
     );
-Widget _infoBlock(String title, String body) => Container(
-  padding: const EdgeInsets.all(16),
-  decoration: BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
-    border: Border.all(color: AppColors.border),
-  ),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(title, style: _style(16, AppColors.textPrimary, FontWeight.w700)),
-      const SizedBox(height: 6),
-      Text(body, style: _style(14, AppColors.textSecondary, FontWeight.w400)),
-    ],
-  ),
-);
+class _InfoBlock extends StatelessWidget {
+  final String title;
+  final String body;
+  const _InfoBlock(this.title, this.body);
 
-Widget _helpItem(String title, String body) => Container(
-  margin: const EdgeInsets.only(bottom: 12),
-  decoration: BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
-    border: Border.all(color: AppColors.border),
-  ),
-  child: ExpansionTile(
-    title: Text(title, style: _style(15, AppColors.textPrimary, FontWeight.w700)),
-    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    children: [
-      Text(body, style: _style(14, AppColors.textSecondary, FontWeight.w400)),
-    ],
-  ),
-);
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: _style(16, scheme.onSurface, FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(body, style: _style(14, scheme.onSurfaceVariant, FontWeight.w400)),
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpItem extends StatelessWidget {
+  final String title;
+  final String body;
+  const _HelpItem(this.title, this.body);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: ExpansionTile(
+        title: Text(title, style: _style(15, scheme.onSurface, FontWeight.w700)),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Text(body, style: _style(14, scheme.onSurfaceVariant, FontWeight.w400)),
+        ],
+      ),
+    );
+  }
+}

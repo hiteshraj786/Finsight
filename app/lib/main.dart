@@ -69,8 +69,9 @@ import 'features/sms/services/payment_popup.dart';
 import 'services/categories/category_registry.dart';
 
 @pragma('vm:entry-point')
-void overlayMain() {
+Future<void> overlayMain() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppTheme.loadSaved();
   runApp(const PaymentOverlayApp());
 }
 

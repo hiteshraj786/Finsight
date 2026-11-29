@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/catalogs/indian_banks.dart';
 import '../../data/models/bank_info.dart';
-import '../theme/app_colors.dart';
 import 'bank_logo.dart';
 
 /// Searchable, grouped list of Indian banks and wallets with their logos.
@@ -120,9 +119,9 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
                             ),
                           ),
                           trailing: selected
-                              ? const Icon(
+                              ? Icon(
                                   Icons.check_circle_rounded,
-                                  color: AppColors.primary,
+                                  color: scheme.primary,
                                 )
                               : null,
                         ),

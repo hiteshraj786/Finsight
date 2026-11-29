@@ -183,23 +183,59 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
-    final scheme = ColorScheme.fromSeed(
+    const surfaceBase = Color(0xFF1B1824);
+    const surfaceLow = Color(0xFF211D2C);
+    const surfaceContainer = Color(0xFF272235);
+    const surfaceHigh = Color(0xFF302A40);
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: Brightness.dark,
       primary: const Color(0xFFA475FF),
     );
+    final scheme = baseScheme.copyWith(
+      primary: const Color(0xFFA475FF),
+      onPrimary: const Color(0xFF1A0B3B),
+      primaryContainer: const Color(0xFF2E1E52),
+      onPrimaryContainer: const Color(0xFFE7D8FF),
+      secondaryContainer: const Color(0xFF382716),
+      onSecondaryContainer: const Color(0xFFFFD8B0),
+      surface: surfaceBase,
+      surfaceContainerLowest: const Color(0xFF121017),
+      surfaceContainerLow: surfaceLow,
+      surfaceContainer: surfaceContainer,
+      surfaceContainerHigh: surfaceHigh,
+      onSurface: const Color(0xFFF4F3F8),
+      onSurfaceVariant: const Color(0xFFB3B0C4),
+      outline: const Color(0xFF49425E),
+      outlineVariant: const Color(0xFF363047),
+      error: const Color(0xFFFF6B76),
+      onError: const Color(0xFF3B080F),
+    );
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      primaryColor: scheme.primary,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF15121B),
+      scaffoldBackgroundColor: const Color(0xFF121017),
       extensions: const <ThemeExtension<dynamic>>[Phase3ThemeExtension.dark],
-      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-      canvasColor: const Color(0xFF15121B),
-      cardTheme: CardThemeData(color: scheme.surface),
+      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme).apply(
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
+      ),
+      canvasColor: const Color(0xFF121017),
+      cardTheme: CardThemeData(
+        color: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surface,
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
         titleTextStyle: GoogleFonts.inter(
           color: scheme.onSurface,
           fontSize: 20,
@@ -210,24 +246,109 @@ class AppTheme {
           fontSize: 14,
         ),
       ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       listTileTheme: ListTileThemeData(
         textColor: scheme.onSurface,
         iconColor: scheme.onSurfaceVariant,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF121017),
         foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
+        titleTextStyle: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
+        iconTheme: IconThemeData(color: scheme.onSurface),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(double.infinity, 56),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outline),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: scheme.primary),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surfaceContainer,
+        selectedColor: scheme.primaryContainer,
+        labelStyle: TextStyle(color: scheme.onSurface),
+        secondaryLabelStyle: TextStyle(color: scheme.onPrimaryContainer),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: scheme.primary,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        indicatorColor: scheme.primary,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        contentTextStyle: GoogleFonts.inter(color: scheme.onSurface),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
       ),
       inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerLow,
+        hintStyle: GoogleFonts.inter(
+          fontSize: 16,
+          color: scheme.onSurfaceVariant,
+        ),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 14,
+          color: scheme.onSurfaceVariant,
+        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: scheme.outline),
+          borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
         ),
       ),
     );
