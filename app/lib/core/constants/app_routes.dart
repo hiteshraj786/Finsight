@@ -42,6 +42,20 @@ class AppRoutes {
   static const String paymentPopups = '/settings/payment-popups';
   static const String notifications = '/settings/notifications';
   static const String exportData = '/export-data';
+  static const String backupRestore = '/settings/backup-restore';
   static const String about = '/settings/about';
   static const String help = '/settings/help';
+
+  // Phase 3 routes
+  static const String phase3Forecast = '/phase3/forecast';
+  static const String phase3AddOutflow = '/phase3/forecast/outflow/add';
+  static const String phase3Affordability = '/phase3/affordability';
+  static const String phase3Wishlist = '/phase3/wishlist';
+  static const String phase3AddWishlist = '/phase3/wishlist/add';
+  static const String phase3Splitwise = '/phase3/splitwise';
+  static const String phase3SplitwiseConnect = '/phase3/splitwise/connect';
+  static const String phase3SplitwiseSettings = '/phase3/splitwise/settings';
+  static const String phase3SplitwiseGroup = '/phase3/splitwise/group';
+  static const String phase3SplitSms = '/phase3/splitwise/split-sms';
+  static const String phase3SettleUp = '/phase3/splitwise/settle';
 }

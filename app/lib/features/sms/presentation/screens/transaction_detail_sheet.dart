@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_routes.dart';
+import '../../../../services/categories/category_registry.dart';
+import '../../../phase3/splitwise/splitwise_contracts.dart';
 import '../../data/transaction_repository.dart';
 import '../../models/parsed_transaction.dart';
 import '../../models/transaction_status.dart';
+import '../../models/transaction_type.dart';
 import '../theme/app_theme.dart';
 import '../widgets/amount_text.dart';
 import '../widgets/category_widgets.dart';
@@ -57,7 +61,17 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     _partyController = TextEditingController(text: widget.transaction.party);
     _noteController = TextEditingController();
     _selectedCategory = CategoryMeta.sanitize(widget.transaction.category);
+    _ensureCategoriesLoaded();
     _loadOtherPastTransactions();
+  }
+
+  Future<void> _ensureCategoriesLoaded() async {
+    await CategoryRegistry.instance.load();
+    if (mounted) {
+      setState(() {
+        _selectedCategory = CategoryMeta.sanitize(_selectedCategory);
+      });
+    }
   }
 
   Future<void> _loadOtherPastTransactions() async {
@@ -231,7 +245,16 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                           vertical: 12,
                         ),
                       ),
-                      items: CategoryMeta.validCategories.map((c) {
+                      items: (() {
+                        final names = CategoryRegistry.instance.names;
+                        final base = names.isNotEmpty
+                            ? List<String>.from(names)
+                            : List<String>.from(CategoryMeta.validCategories);
+                        if (!base.contains(_selectedCategory)) {
+                          base.add(_selectedCategory);
+                        }
+                        return base;
+                      })().map((c) {
                         return DropdownMenuItem(
                           value: c,
                           child: Row(
@@ -349,6 +372,36 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   onChanged: (val) {
                     setState(() => _applyToPast = val ?? false);
                   },
+                ),
+              ],
+              if (tx.type == TransactionType.debit && tx.amountPaise > 0) ...[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final draft = SplitSmsDraft(
+                      smsId: tx.id?.toString(),
+                      description: _partyController.text.trim().isEmpty
+                          ? tx.party
+                          : _partyController.text.trim(),
+                      category: _selectedCategory,
+                      occurredAt: tx.date,
+                      totalPaise: tx.amountPaise,
+                      paidByMemberId: 'you',
+                      members: const <SplitMemberShare>[
+                        SplitMemberShare(memberId: 'you', name: 'You'),
+                      ],
+                    );
+                    Navigator.of(context).pop();
+                    Navigator.of(context).pushNamed(
+                      AppRoutes.phase3SplitSms,
+                      arguments: draft,
+                    );
+                  },
+                  icon: const Icon(Icons.call_split_rounded, size: 18),
+                  label: const Text('Split on Splitwise'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                 ),
               ],
               const SizedBox(height: 20),

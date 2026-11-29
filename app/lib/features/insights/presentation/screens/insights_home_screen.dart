@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/constants/app_routes.dart';
 import '../../../../core/services/language_service.dart';
+import '../../data/insights_repository.dart';
 import '../../data/insights_repository_provider.dart';
 import '../../../sms/data/transaction_repository.dart';
 import '../../../sms/models/parsed_transaction.dart';
@@ -27,18 +29,34 @@ import 'top_merchants_screen.dart';
 import 'transaction_search_screen.dart';
 
 class InsightsHomeScreen extends StatefulWidget {
-  const InsightsHomeScreen({super.key});
+  @visibleForTesting
+  final InsightsRepository? insightsRepository;
+
+  @visibleForTesting
+  final TransactionRepository? transactionRepository;
+
+  const InsightsHomeScreen({
+    super.key,
+    this.insightsRepository,
+    this.transactionRepository,
+  });
 
   @override
   State<InsightsHomeScreen> createState() => _InsightsHomeScreenState();
 }
 
 class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
-  final _repo = InsightsRepositoryProvider.current;
+  late final InsightsRepository _repo =
+      widget.insightsRepository ?? InsightsRepositoryProvider.current;
+  late final TransactionRepository _txRepo =
+      widget.transactionRepository ?? TransactionRepository();
   String _selectedPeriod = 'month';
   DateTime _selectedDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
 
   bool _loading = true;
+  bool _hasLoadedOnce = false;
+  int _loadGeneration = 0;
+  Timer? _reloadDebounce;
   List<CategorySpend> _categorySpends = [];
   List<BudgetEvaluation> _budgets = [];
   List<RecurringPattern> _recurring = [];
@@ -48,34 +66,52 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
-    _transactionSubscription = TransactionRepository().watchAll().listen((_) {
-      if (mounted) unawaited(_loadData());
+    _loadData(showSpinner: true);
+    _transactionSubscription = _txRepo.watchAll().listen((_) {
+      if (!mounted) return;
+      _reloadDebounce?.cancel();
+      _reloadDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) unawaited(_loadData(showSpinner: false));
+      });
     });
   }
 
   @override
   void dispose() {
+    _reloadDebounce?.cancel();
     _transactionSubscription?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _loading = true);
-    final spends = await _repo.getCategorySpend(period: _selectedPeriod, date: _selectedDate);
-    await _repo.getInsights();
-    final budgets = await _repo.getBudgetEvaluations();
-    final recurring = await _repo.getRecurring();
-    final alerts = await _repo.getAlerts();
+  Future<void> _loadData({bool showSpinner = false}) async {
+    final gen = ++_loadGeneration;
+    if ((!_hasLoadedOnce || showSpinner) && mounted && !_loading) {
+      setState(() => _loading = true);
+    }
+    try {
+      final spends = await _repo.getCategorySpend(
+        period: _selectedPeriod,
+        date: _selectedDate,
+      );
+      await _repo.getInsights();
+      final budgets = await _repo.getBudgetEvaluations();
+      final recurring = await _repo.getRecurring();
+      final alerts = await _repo.getAlerts();
 
-    if (mounted) {
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _categorySpends = spends;
         _budgets = budgets;
         _recurring = recurring;
         _alerts = alerts;
+        _hasLoadedOnce = true;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted || gen != _loadGeneration) return;
+      if (_loading) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -708,6 +744,45 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
                   context,
                   MaterialPageRoute(builder: (_) => const SavingsGoalsScreen()),
                 );
+                _loadData();
+              },
+            ),
+            _exploreTile(
+              icon: Icons.event_repeat_rounded,
+              title: 'Upcoming Forecast'.tr(),
+              subtitle: 'Bills & headroom'.tr(),
+              onTap: () async {
+                await Navigator.pushNamed(context, AppRoutes.phase3Forecast);
+                _loadData();
+              },
+            ),
+            _exploreTile(
+              icon: Icons.verified_outlined,
+              title: 'Can I Afford This?'.tr(),
+              subtitle: 'Check purchase impact'.tr(),
+              onTap: () async {
+                await Navigator.pushNamed(
+                  context,
+                  AppRoutes.phase3Affordability,
+                );
+                _loadData();
+              },
+            ),
+            _exploreTile(
+              icon: Icons.bookmark_border_rounded,
+              title: 'Wishlist'.tr(),
+              subtitle: 'Track goals & alerts'.tr(),
+              onTap: () async {
+                await Navigator.pushNamed(context, AppRoutes.phase3Wishlist);
+                _loadData();
+              },
+            ),
+            _exploreTile(
+              icon: Icons.group_outlined,
+              title: 'Splitwise'.tr(),
+              subtitle: 'Shared bills & settle up'.tr(),
+              onTap: () async {
+                await Navigator.pushNamed(context, AppRoutes.phase3Splitwise);
                 _loadData();
               },
             ),
