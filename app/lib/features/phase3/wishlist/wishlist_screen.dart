@@ -384,10 +384,6 @@ class _WishlistScreenState extends State<WishlistScreen> {
                   ),
                   PopupMenuButton<String>(
                     tooltip: Phase3Strings.moreActionsTooltip,
-                    constraints: BoxConstraints(
-                      minWidth: p3.minTouchTarget,
-                      minHeight: p3.minTouchTarget,
-                    ),
                     onSelected: (action) {
                       switch (action) {
                         case 'check':

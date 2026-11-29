@@ -593,10 +593,6 @@ class SettingRow extends StatelessWidget {
               if (overflowItems != null && overflowItems!.isNotEmpty)
                 PopupMenuButton<String>(
                   tooltip: Phase3Strings.moreActionsTooltip,
-                  constraints: BoxConstraints(
-                    minWidth: p3.minTouchTarget,
-                    minHeight: p3.minTouchTarget,
-                  ),
                   onSelected: onOverflowSelected,
                   itemBuilder: (_) => overflowItems!,
                   icon: Icon(Icons.more_vert_rounded, color: p3.textSecondary),

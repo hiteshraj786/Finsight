@@ -606,10 +606,6 @@ class _UpcomingForecastScreenState extends State<UpcomingForecastScreen> {
                   ),
                   PopupMenuButton<String>(
                     tooltip: Phase3Strings.moreActionsTooltip,
-                    constraints: BoxConstraints(
-                      minWidth: p3.minTouchTarget,
-                      minHeight: p3.minTouchTarget,
-                    ),
                     onSelected: (action) {
                       switch (action) {
                         case 'edit':
