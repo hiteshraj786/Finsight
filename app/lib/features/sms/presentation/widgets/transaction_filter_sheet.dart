@@ -28,7 +28,7 @@ class TransactionFilterSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: SmsColors.of(context).surface,
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.88,
         child: TransactionFilterSheet(initial: initial, accounts: accounts),
@@ -63,7 +63,7 @@ class _TransactionFilterSheetState extends State<TransactionFilterSheet> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+                  color: SmsColors.of(context).textPrimary,
                 ),
               ),
             ),
@@ -252,7 +252,7 @@ class _TransactionFilterSheetState extends State<TransactionFilterSheet> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
+            color: SmsColors.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 8),
@@ -285,16 +285,17 @@ class _TransactionFilterSheetState extends State<TransactionFilterSheet> {
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final color = selected ? AppColors.primary : AppColors.textSecondary;
+    final c = SmsColors.of(context);
+    final color = selected ? c.primary : c.textSecondary;
     return FilterChip(
       avatar: avatar ?? (icon == null ? null : Icon(icon, size: 16, color: color)),
       label: Text(label),
       selected: selected,
       showCheckmark: false,
-      selectedColor: AppColors.primaryContainer,
-      backgroundColor: AppColors.surface,
+      selectedColor: c.primaryContainer,
+      backgroundColor: c.surface,
       side: BorderSide(
-        color: selected ? Colors.transparent : AppColors.borderLight,
+        color: selected ? Colors.transparent : c.borderLight,
       ),
       labelStyle: TextStyle(
         fontSize: 12,

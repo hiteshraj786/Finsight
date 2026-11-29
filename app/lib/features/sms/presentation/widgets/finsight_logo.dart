@@ -54,7 +54,7 @@ class FinSightLogo extends StatelessWidget {
           style: TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: SmsColors.of(context).textPrimary,
             letterSpacing: -0.5,
             fontFamily: 'Inter',
           ),

@@ -48,6 +48,9 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
   TransactionType _type = TransactionType.debit;
   String _category = 'Food';
   late DateTime _date;
+  bool _saving = false;
+
+  static const int maxManualAmountRupees = 1000000000;
 
   @override
   void initState() {
@@ -63,34 +66,15 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
     super.dispose();
   }
 
-  int? _parseAmountToPaise(String raw) {
-    final clean = raw.replaceAll(',', '').trim();
-    if (clean.isEmpty) return null;
-    if (clean.contains('.')) {
-      final parts = clean.split('.');
-      final rupees = int.tryParse(parts[0]);
-      if (rupees == null) return null;
-      var dec = parts.length > 1 ? parts[1] : '0';
-      if (dec.length == 1) {
-        dec = '${dec}0';
-      } else if (dec.length > 2) {
-        dec = dec.substring(0, 2);
-      }
-      final paise = int.tryParse(dec) ?? 0;
-      return rupees * 100 + paise;
-    } else {
-      final rupees = int.tryParse(clean);
-      if (rupees == null) return null;
-      return rupees * 100;
-    }
-  }
+  int? _parseAmountToPaise(String raw) => parseManualAmountToPaise(raw);
 
   @override
   Widget build(BuildContext context) {
+    final s = SmsColors.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(
+      decoration: BoxDecoration(
+        color: s.surface,
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppTheme.cardRadius),
         ),
       ),
@@ -112,19 +96,19 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: s.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Add Transaction Manually',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: s.textPrimary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -140,12 +124,12 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: _type == TransactionType.debit
-                              ? AppColors.debitLight
-                              : AppColors.surfaceContainer,
+                              ? s.debitLight
+                              : s.surfaceContainer,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: _type == TransactionType.debit
-                                ? AppColors.debit
+                                ? s.debit
                                 : Colors.transparent,
                             width: 1.5,
                           ),
@@ -157,8 +141,8 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w700,
                             color: _type == TransactionType.debit
-                                ? AppColors.debit
-                                : AppColors.textSecondary,
+                                ? s.debit
+                                : s.textSecondary,
                           ),
                         ),
                       ),
@@ -174,12 +158,12 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: _type == TransactionType.credit
-                              ? AppColors.creditLight
-                              : AppColors.surfaceContainer,
+                              ? s.creditLight
+                              : s.surfaceContainer,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: _type == TransactionType.credit
-                                ? AppColors.credit
+                                ? s.credit
                                 : Colors.transparent,
                             width: 1.5,
                           ),
@@ -191,8 +175,8 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w700,
                             color: _type == TransactionType.credit
-                                ? AppColors.credit
-                                : AppColors.textSecondary,
+                                ? s.credit
+                                : s.textSecondary,
                           ),
                         ),
                       ),
@@ -207,21 +191,25 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 16),
-                decoration: const InputDecoration(
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16,
+                  color: s.textPrimary,
+                ),
+                decoration: InputDecoration(
                   labelText: 'Amount (₹)',
                   prefixText: '₹ ',
-                  border: OutlineInputBorder(
+                  border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
                     borderSide: BorderSide(
-                      color: AppColors.primary,
+                      color: s.primary,
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
@@ -231,20 +219,24 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
               // Merchant
               TextField(
                 controller: _merchantController,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
-                decoration: const InputDecoration(
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  color: s.textPrimary,
+                ),
+                decoration: InputDecoration(
                   labelText: 'Merchant / Beneficiary',
-                  border: OutlineInputBorder(
+                  border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
                     borderSide: BorderSide(
-                      color: AppColors.primary,
+                      color: s.primary,
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
@@ -254,19 +246,19 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
               // Category
               DropdownButtonFormField<String>(
                 initialValue: _category,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Category',
-                  border: OutlineInputBorder(
+                  border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
                     borderSide: BorderSide(
-                      color: AppColors.primary,
+                      color: s.primary,
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
@@ -297,20 +289,24 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
               // Note
               TextField(
                 controller: _noteController,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 14),
-                decoration: const InputDecoration(
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: s.textPrimary,
+                ),
+                decoration: InputDecoration(
                   labelText: 'Note (Optional)',
-                  border: OutlineInputBorder(
+                  border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
                     borderSide: BorderSide(
-                      color: AppColors.primary,
+                      color: s.primary,
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
@@ -319,42 +315,89 @@ class _ManualAddSheetState extends State<ManualAddSheet> {
               const SizedBox(height: 20),
               PrimaryPillButton(
                 label: 'Save Transaction',
-                onPressed: () async {
-                  final paise = _parseAmountToPaise(_amountController.text);
-                  if (paise == null || paise <= 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Please enter a valid amount'),
-                      ),
-                    );
-                    return;
-                  }
-                  final merchant = _merchantController.text.trim().isEmpty
-                      ? 'Manual Entry'
-                      : _merchantController.text.trim();
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        final paise = _parseAmountToPaise(
+                          _amountController.text,
+                        );
+                        if (paise == null || paise <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter a valid amount'),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => _saving = true);
+                        try {
+                          var merchant = _merchantController.text.trim();
+                          if (merchant.isEmpty) {
+                            merchant = 'Manual Entry';
+                          } else if (merchant.length > 100) {
+                            merchant = merchant.substring(0, 100);
+                          }
 
-                  final manualTx = ParsedTransaction(
-                    amountPaise: paise,
-                    type: _type,
-                    party: merchant,
-                    category: _category,
-                    date: _date,
-                    sender: 'manual',
-                    status: TransactionStatus.confirmed,
-                    categorySource: 'user',
-                  );
+                          final manualTx = ParsedTransaction(
+                            amountPaise: paise,
+                            type: _type,
+                            party: merchant,
+                            category: _category,
+                            date: _date,
+                            sender: 'manual',
+                            status: TransactionStatus.confirmed,
+                            categorySource: 'user',
+                          );
 
-                  await widget.repository.insertNewFromScan([manualTx]);
-                  if (context.mounted) {
-                    Navigator.of(context).pop();
-                    widget.onSaved();
-                  }
-                },
+                          await widget.repository.insertNewFromScan([manualTx]);
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                            widget.onSaved();
+                          }
+                        } finally {
+                          if (mounted) setState(() => _saving = false);
+                        }
+                      },
               ),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+@visibleForTesting
+int? parseManualAmountToPaise(String raw) {
+  final clean = raw.replaceAll(',', '').trim();
+  if (clean.isEmpty) return null;
+  if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(clean)) return null;
+  if (clean.contains('.')) {
+    final parts = clean.split('.');
+    if (parts.length > 2) return null;
+    final rupees = int.tryParse(parts[0]);
+    if (rupees == null ||
+        rupees < 0 ||
+        rupees > _ManualAddSheetState.maxManualAmountRupees) {
+      return null;
+    }
+    var dec = parts[1];
+    if (dec.length == 1) {
+      dec = '${dec}0';
+    } else if (dec.length > 2) {
+      dec = dec.substring(0, 2);
+    }
+    final paise = int.tryParse(dec);
+    if (paise == null || paise < 0) return null;
+    final total = rupees * 100 + paise;
+    return total > 0 ? total : null;
+  } else {
+    final rupees = int.tryParse(clean);
+    if (rupees == null ||
+        rupees <= 0 ||
+        rupees > _ManualAddSheetState.maxManualAmountRupees) {
+      return null;
+    }
+    return rupees * 100;
   }
 }

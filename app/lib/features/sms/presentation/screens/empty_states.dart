@@ -15,6 +15,7 @@ class EmptyTransactionsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28.0),
@@ -24,36 +25,36 @@ class EmptyTransactionsView extends StatelessWidget {
             Container(
               width: 72,
               height: 72,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryContainer,
+              decoration: BoxDecoration(
+                color: c.primaryContainer,
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
-              child: const Icon(
+              child: Icon(
                 Icons.search_off_rounded,
                 size: 38,
-                color: AppColors.primary,
+                color: c.primary,
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'No Transactions Found',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: c.textPrimary,
                 letterSpacing: -0.4,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'We scanned the messages on this phone but found no bank transactions.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14,
-                color: AppColors.textSecondary,
+                color: c.textSecondary,
                 height: 1.4,
               ),
             ),
@@ -119,11 +120,12 @@ class _UnreadableMessagesViewState extends State<UnreadableMessagesView> {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     if (_items.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'No unreadable messages.',
-          style: TextStyle(fontFamily: 'Inter', color: AppColors.textSecondary),
+          style: TextStyle(fontFamily: 'Inter', color: c.textSecondary),
         ),
       );
     }
@@ -138,9 +140,9 @@ class _UnreadableMessagesViewState extends State<UnreadableMessagesView> {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: c.surface,
               borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-              border: Border.all(color: AppColors.border, width: 1.5),
+              border: Border.all(color: c.border, width: 1.5),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,19 +152,19 @@ class _UnreadableMessagesViewState extends State<UnreadableMessagesView> {
                   children: [
                     Text(
                       item.senderId,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: c.textPrimary,
                       ),
                     ),
                     Text(
                       _formatDate(item.date),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: c.textSecondary,
                       ),
                     ),
                   ],
@@ -170,10 +172,10 @@ class _UnreadableMessagesViewState extends State<UnreadableMessagesView> {
                 const SizedBox(height: 6),
                 Text(
                   'Reason: ${item.reason}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12,
-                    color: AppColors.pendingText,
+                    color: c.pendingText,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -186,7 +188,7 @@ class _UnreadableMessagesViewState extends State<UnreadableMessagesView> {
                         setState(() => _items.removeAt(index));
                       },
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
+                        foregroundColor: c.textSecondary,
                         visualDensity: VisualDensity.compact,
                       ),
                       child: const Text(
@@ -200,8 +202,8 @@ class _UnreadableMessagesViewState extends State<UnreadableMessagesView> {
                         widget.onAddManuallyWithDate(item.date);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryContainer,
-                        foregroundColor: AppColors.primary,
+                        backgroundColor: c.primaryContainer,
+                        foregroundColor: c.primary,
                         elevation: 0,
                         shape: const StadiumBorder(),
                         visualDensity: VisualDensity.compact,

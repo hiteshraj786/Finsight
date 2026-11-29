@@ -17,6 +17,7 @@ class StatCounter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -37,11 +38,11 @@ class StatCounter extends StatelessWidget {
             ],
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: c.textSecondary,
               ),
             ),
           ],
@@ -56,7 +57,7 @@ class StatCounter extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: valueColor ?? AppColors.textPrimary,
+              color: valueColor ?? c.textPrimary,
               letterSpacing: -0.3,
             ),
           ),

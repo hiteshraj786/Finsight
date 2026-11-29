@@ -127,13 +127,14 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final tx = widget.transaction;
     final maskedAcct = maskAccount(tx.accountLast4);
     final maskedRef = maskReference(tx.reference);
+    final s = SmsColors.of(context);
     final dateStr = _formatDateTime(tx.date);
     final isAuto = tx.categorySource == 'auto';
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(
+      decoration: BoxDecoration(
+        color: s.surface,
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppTheme.cardRadius),
         ),
       ),
@@ -156,7 +157,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: s.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -188,29 +189,30 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
               // Merchant text field
               TextField(
                 controller: _partyController,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
+                  color: s.textPrimary,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Merchant / Party',
                   labelStyle: TextStyle(
                     fontFamily: 'Inter',
-                    color: AppColors.textSecondary,
+                    color: s.textSecondary,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                    borderSide: BorderSide(color: AppColors.border),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide(color: s.border),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
                     borderSide: BorderSide(
-                      color: AppColors.primary,
+                      color: s.primary,
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
@@ -223,24 +225,24 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: _selectedCategory,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Category',
                         labelStyle: TextStyle(
                           fontFamily: 'Inter',
-                          color: AppColors.textSecondary,
+                          color: s.textSecondary,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
-                          borderSide: BorderSide(color: AppColors.border),
+                          borderRadius: const BorderRadius.all(Radius.circular(12)),
+                          borderSide: BorderSide(color: s.border),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          borderRadius: const BorderRadius.all(Radius.circular(12)),
                           borderSide: BorderSide(
-                            color: AppColors.primary,
+                            color: s.primary,
                             width: 1.5,
                           ),
                         ),
-                        contentPadding: EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 12,
                         ),
@@ -287,16 +289,16 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
+                        color: s.primaryContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Suggested',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: s.primary,
                         ),
                       ),
                     ),
@@ -308,17 +310,17 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
+                  color: s.surfaceContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
                   children: [
-                    _buildMetaRow('Account', maskedAcct),
+                    _buildMetaRow(s, 'Account', maskedAcct),
                     const SizedBox(height: 6),
-                    _buildMetaRow('Date & Time', dateStr),
+                    _buildMetaRow(s, 'Date & Time', dateStr),
                     if (maskedRef != null) ...[
                       const SizedBox(height: 6),
-                      _buildMetaRow('Reference', maskedRef),
+                      _buildMetaRow(s, 'Reference', maskedRef),
                     ],
                   ],
                 ),
@@ -327,25 +329,29 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
               // Note field
               TextField(
                 controller: _noteController,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 14),
-                decoration: const InputDecoration(
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: s.textPrimary,
+                ),
+                decoration: InputDecoration(
                   labelText: 'Note (Optional)',
                   labelStyle: TextStyle(
                     fontFamily: 'Inter',
-                    color: AppColors.textSecondary,
+                    color: s.textSecondary,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                    borderSide: BorderSide(color: AppColors.border),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide(color: s.border),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
                     borderSide: BorderSide(
-                      color: AppColors.primary,
+                      color: s.primary,
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
@@ -358,15 +364,15 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   contentPadding: EdgeInsets.zero,
                   value: _applyToPast,
                   dense: true,
-                  activeColor: AppColors.primary,
+                  activeColor: s.primary,
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
                     'Apply to all past transactions from ${tx.party} ($_otherPastCount others)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
+                      color: s.textPrimary,
                     ),
                   ),
                   onChanged: (val) {
@@ -462,25 +468,25 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     );
   }
 
-  Widget _buildMetaRow(String label, String value) {
+  Widget _buildMetaRow(SmsColors s, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,
-            color: AppColors.textSecondary,
+            color: s.textSecondary,
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: s.textPrimary,
           ),
         ),
       ],

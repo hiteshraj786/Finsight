@@ -25,13 +25,14 @@ class AmountText extends StatelessWidget {
     final prefix = isDebit ? '- ' : '+ ';
     final formatted = '$prefix₹${formatIndianRupees(amountPaise)}';
 
+    final c = SmsColors.of(context);
     final Color color;
     if (isIgnored) {
-      color = AppColors.ignoredText;
+      color = c.ignoredText;
     } else if (isDebit) {
-      color = AppColors.debit;
+      color = c.debit;
     } else {
-      color = AppColors.credit;
+      color = c.credit;
     }
 
     return FittedBox(

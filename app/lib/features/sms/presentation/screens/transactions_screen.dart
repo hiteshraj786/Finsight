@@ -5,6 +5,7 @@ import '../../models/transaction_status.dart';
 import '../../models/transaction_type.dart';
 import '../../utils/currency_formatter.dart';
 import '../../../../core/services/finance_data_service.dart';
+import '../../../../services/categories/category_registry.dart';
 import '../theme/app_theme.dart';
 import '../widgets/category_widgets.dart';
 import '../widgets/finsight_app_bar.dart';
@@ -103,8 +104,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = SmsColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: s.background,
       appBar: FinSightAppBar(
         title: 'Transactions',
         actions: [
@@ -120,13 +122,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           IconButton(
             icon: Container(
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: AppColors.primaryContainer,
+              decoration: BoxDecoration(
+                color: s.primaryContainer,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.add_rounded,
-                color: AppColors.primary,
+                color: s.primary,
                 size: 20,
               ),
             ),
@@ -190,9 +192,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: s.surface,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(color: s.border, width: 1.5),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x0A7F3DFF),
@@ -204,13 +206,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'This month',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
+                        color: s.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -221,13 +223,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           child: StatCounter(
                             label: 'Spent',
                             value: '₹${formatIndianRupees(spentPaise)}',
-                            valueColor: AppColors.debit,
+                            valueColor: s.debit,
                           ),
                         ),
                         Container(
                           width: 1,
                           height: 36,
-                          color: AppColors.border,
+                          color: s.border,
                         ),
                         Expanded(
                           child: Padding(
@@ -235,15 +237,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             child: StatCounter(
                               label: 'Income',
                               value: '₹${formatIndianRupees(incomePaise)}',
-                              valueColor: AppColors.credit,
-                              indicatorColor: AppColors.credit,
+                              valueColor: s.credit,
+                              indicatorColor: s.credit,
                             ),
                           ),
                         ),
                         Container(
                           width: 1,
                           height: 36,
-                          color: AppColors.border,
+                          color: s.border,
                         ),
                         Expanded(
                           child: Padding(
@@ -252,8 +254,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               label: 'Net',
                               value: '$netPrefix₹${formatIndianRupees(netAbs)}',
                               valueColor: netPaise >= 0
-                                  ? AppColors.credit
-                                  : AppColors.debit,
+                                  ? s.credit
+                                  : s.debit,
                             ),
                           ),
                         ),
@@ -273,7 +275,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       isSelected: _selectedCategory == null,
                       onTap: () => setState(() => _selectedCategory = null),
                     ),
-                    ...CategoryMeta.validCategories.map((c) {
+                    ...(CategoryRegistry.instance.names.isNotEmpty
+                            ? CategoryRegistry.instance.names
+                            : CategoryMeta.validCategories)
+                        .map((c) {
                       return Padding(
                         padding: const EdgeInsets.only(left: 6.0),
                         child: CategoryChip(
@@ -293,12 +298,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 Container(
                   padding: const EdgeInsets.all(32),
                   alignment: Alignment.center,
-                  child: const Text(
+                  child: Text(
                     'No transactions in this category.',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,
-                      color: AppColors.textSecondary,
+                      color: s.textSecondary,
                     ),
                   ),
                 )
@@ -314,11 +319,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                         child: Text(
                           entry.key,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
+                            color: s.textSecondary,
                           ),
                         ),
                       ),

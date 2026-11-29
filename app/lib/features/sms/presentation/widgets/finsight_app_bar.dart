@@ -17,14 +17,15 @@ class FinSightAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     final canPop = Navigator.canPop(context);
     final effectiveLeading =
         leading ??
         (canPop
             ? IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_rounded,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                 ),
                 onPressed: () => Navigator.of(context).pop(),
               )
@@ -33,16 +34,16 @@ class FinSightAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
+          color: c.textPrimary,
           letterSpacing: -0.5,
           fontFamily: 'Inter',
         ),
       ),
       centerTitle: centerTitle,
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: effectiveLeading,

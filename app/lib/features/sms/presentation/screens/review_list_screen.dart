@@ -76,20 +76,21 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = SmsColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: s.background,
       appBar: FinSightAppBar(
         title: 'Review',
         actions: [
           IconButton(
-            icon: Icon(Icons.sync_rounded, color: AppColors.primary),
+            icon: Icon(Icons.sync_rounded, color: s.primary),
             tooltip: 'Scan inbox',
             onPressed: widget.onScanAgain,
           ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.help_outline_rounded,
-              color: AppColors.textSecondary,
+              color: s.textSecondary,
             ),
             tooltip: 'Unreadable messages',
             onPressed: widget.onOpenUnreadable,
@@ -99,7 +100,6 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
       body: StreamBuilder<List<ParsedTransaction>>(
         stream: widget.repository.watchAll(
           statusFilter: TransactionStatus.pending,
-          hideLowConfidence: _hideLowConfidence,
         ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
@@ -107,7 +107,11 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final visible = snapshot.data ?? [];
+          final pendingAll = snapshot.data ?? [];
+          final hiddenCount = pendingAll.where((t) => t.lowConfidence).length;
+          final visible = _hideLowConfidence
+              ? pendingAll.where((t) => !t.lowConfidence).toList()
+              : pendingAll;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,19 +127,19 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.credit,
+                      decoration: BoxDecoration(
+                        color: s.credit,
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       '${visible.length} pending · Listening while app is open',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                        color: s.textSecondary,
                       ),
                     ),
                   ],
@@ -159,35 +163,35 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
+                        color: s.primaryContainer,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.primary.withAlpha(64),
+                          color: s.primary.withAlpha(64),
                         ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.notifications_active_rounded,
                             size: 18,
-                            color: AppColors.primary,
+                            color: s.primary,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               '$bannerCount new transaction(s) to review',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                                color: s.primary,
                               ),
                             ),
                           ),
                           TextButton(
                             onPressed: widget.onShowPopup,
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.primary,
+                              foregroundColor: s.primary,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 4,
@@ -210,85 +214,72 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
                 },
               ),
               // Controls Row: Hide low confidence switch & Confirm all visible
-              FutureBuilder<List<ParsedTransaction>>(
-                future: widget.repository.getAll(),
-                builder: (context, allSnapshot) {
-                  final all = allSnapshot.data ?? [];
-                  final pendingAll = all
-                      .where((t) => t.status == TransactionStatus.pending)
-                      .toList();
-                  final hiddenCount = pendingAll
-                      .where((t) => t.lowConfidence)
-                      .length;
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 2.0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 2.0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Transform.scale(
-                              scale: 0.8,
-                              child: Switch(
-                                value: _hideLowConfidence,
-                                activeThumbColor: AppColors.primary,
-                                onChanged: (val) {
-                                  setState(() => _hideLowConfidence = val);
-                                },
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                _hideLowConfidence && hiddenCount > 0
-                                    ? 'Hide low confidence ($hiddenCount hidden)'
-                                    : 'Hide low confidence',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
+                        Transform.scale(
+                          scale: 0.8,
+                          child: Switch(
+                            value: _hideLowConfidence,
+                            activeThumbColor: s.primary,
+                            onChanged: (val) {
+                              setState(() => _hideLowConfidence = val);
+                            },
+                          ),
                         ),
-                        if (visible.isNotEmpty)
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              onPressed: () => _confirmAllVisible(visible),
-                              icon: const Icon(
-                                Icons.done_all_rounded,
-                                size: 16,
-                              ),
-                              label: Text(
-                                'Confirm all visible (${visible.length})',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.primary,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                              ),
+                        Expanded(
+                          child: Text(
+                            _hideLowConfidence && hiddenCount > 0
+                                ? 'Hide low confidence ($hiddenCount hidden)'
+                                : 'Hide low confidence',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: s.textSecondary,
                             ),
                           ),
+                        ),
                       ],
                     ),
-                  );
-                },
+                    if (visible.isNotEmpty)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => _confirmAllVisible(visible),
+                          icon: const Icon(
+                            Icons.done_all_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            'Confirm all visible (${visible.length})',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: s.primary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              Divider(height: 8, color: AppColors.border),
+              Divider(height: 8, color: s.border),
               // Scrolling transaction list
               Expanded(
                 child: visible.isEmpty

@@ -19,14 +19,15 @@ class PrimaryPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return SizedBox(
       height: height,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: c.primaryDark,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.primary.withAlpha(128),
+          disabledBackgroundColor: c.primaryDark.withAlpha(128),
           elevation: 0,
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -81,14 +82,15 @@ class SecondaryPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return SizedBox(
       height: height,
       child: outlined
           ? OutlinedButton(
               onPressed: onPressed,
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: BorderSide(color: AppColors.border, width: 1.5),
+                foregroundColor: c.primary,
+                side: BorderSide(color: c.border, width: 1.5),
                 shape: const StadiumBorder(),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
               ),
@@ -97,8 +99,8 @@ class SecondaryPillButton extends StatelessWidget {
           : ElevatedButton(
               onPressed: onPressed,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryContainer,
-                foregroundColor: AppColors.primary,
+                backgroundColor: c.primaryContainer,
+                foregroundColor: c.primary,
                 elevation: 0,
                 shape: const StadiumBorder(),
                 padding: const EdgeInsets.symmetric(horizontal: 24),

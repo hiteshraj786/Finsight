@@ -16,8 +16,9 @@ class SmsAccessOffScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
@@ -31,38 +32,38 @@ class SmsAccessOffScreen extends StatelessWidget {
                 child: Container(
                   width: 80,
                   height: 80,
-                  decoration: const BoxDecoration(
-                    color: AppColors.pendingBg,
+                  decoration: BoxDecoration(
+                    color: c.pendingBg,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(
+                  child: Icon(
                     Icons.sms_failed_rounded,
                     size: 42,
-                    color: AppColors.pendingText,
+                    color: c.pendingText,
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'SMS Access is Off',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Messages are processed on this phone to build your ledger. Without SMS permission, automatic transaction detection cannot run.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                   height: 1.4,
                 ),
               ),
@@ -70,34 +71,34 @@ class SmsAccessOffScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(color: c.border, width: 1.5),
                 ),
                 child: Row(
                   children: [
                     Container(
                       width: 36,
                       height: 36,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryContainer,
+                      decoration: BoxDecoration(
+                        color: c.primaryContainer,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(
+                      child: Icon(
                         Icons.info_outline_rounded,
-                        color: AppColors.primary,
+                        color: c.primary,
                         size: 20,
                       ),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'You can still add entries by hand anytime, or enable SMS permission in settings to automate tracking.',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 13,
-                          color: AppColors.textSecondary,
+                          color: c.textSecondary,
                           height: 1.35,
                         ),
                       ),

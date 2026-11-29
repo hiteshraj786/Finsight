@@ -23,8 +23,9 @@ class ImportCompleteScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
@@ -36,15 +37,15 @@ class ImportCompleteScreen extends StatelessWidget {
                 child: Container(
                   width: 72,
                   height: 72,
-                  decoration: const BoxDecoration(
-                    color: AppColors.creditLight,
+                  decoration: BoxDecoration(
+                    color: c.creditLight,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(
+                  child: Icon(
                     Icons.check_rounded,
                     size: 40,
-                    color: AppColors.credit,
+                    color: c.credit,
                   ),
                 ),
               ),
@@ -52,22 +53,22 @@ class ImportCompleteScreen extends StatelessWidget {
               Text(
                 '$totalFound transactions found',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Scan completed successfully.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                 ),
               ),
               const SizedBox(height: 28),
@@ -75,9 +76,9 @@ class ImportCompleteScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(color: c.border, width: 1.5),
                 ),
                 child: Column(
                   children: [
@@ -87,27 +88,27 @@ class ImportCompleteScreen extends StatelessWidget {
                         StatCounter(
                           label: 'New',
                           value: '$newCount',
-                          valueColor: AppColors.primary,
+                          valueColor: c.primary,
                         ),
                         Container(
                           width: 1,
                           height: 36,
-                          color: AppColors.border,
+                          color: c.border,
                         ),
                         StatCounter(
                           label: 'Already saved',
                           value: '$alreadySavedCount',
-                          valueColor: AppColors.textSecondary,
+                          valueColor: c.textSecondary,
                         ),
                         Container(
                           width: 1,
                           height: 36,
-                          color: AppColors.border,
+                          color: c.border,
                         ),
                         StatCounter(
                           label: 'Low confidence',
                           value: '$lowConfidenceCount',
-                          valueColor: AppColors.pendingText,
+                          valueColor: c.pendingText,
                         ),
                       ],
                     ),
@@ -127,14 +128,14 @@ class ImportCompleteScreen extends StatelessWidget {
                 onPressed: onLater,
               ),
               const SizedBox(height: 16),
-              const Center(
+              Center(
                 child: Text(
                   'Messages are processed on this phone. We don\'t save message text.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 11,
-                    color: AppColors.textMuted,
+                    color: c.textMuted,
                   ),
                 ),
               ),

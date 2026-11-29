@@ -69,13 +69,14 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
   @override
   Widget build(BuildContext context) {
     final tx = widget.transaction;
+    final s = SmsColors.of(context);
     final maskedAcct = maskAccount(tx.accountLast4);
     final suggestedCategory = CategoryMeta.sanitize(tx.category);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(
+      decoration: BoxDecoration(
+        color: s.surface,
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppTheme.cardRadius),
         ),
       ),
@@ -91,7 +92,7 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: s.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -106,25 +107,25 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
+                    color: s.primaryContainer,
                     borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
+                    children: [
                       Icon(
                         Icons.flash_on_rounded,
                         size: 12,
-                        color: AppColors.primary,
+                        color: s.primary,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
                         'New transaction detected',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                          color: s.primary,
                         ),
                       ),
                     ],
@@ -143,11 +144,11 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                     tx.party,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: s.textPrimary,
                     ),
                   ),
                 ),
@@ -163,21 +164,21 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
             const SizedBox(height: 4),
             Text(
               '$maskedAcct · Just now',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: s.textSecondary,
               ),
             ),
             const SizedBox(height: 14),
             // Suggested category line
             Text(
               'Suggested: $suggestedCategory',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppColors.primary,
+                color: s.primary,
               ),
             ),
             const SizedBox(height: 10),
@@ -204,32 +205,32 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: s.surface,
                         borderRadius: BorderRadius.circular(
                           AppTheme.pillRadius,
                         ),
                         border: Border.all(
-                          color: AppColors.borderLight,
+                          color: s.borderLight,
                           width: 1,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
+                        children: [
                           Text(
                             'Other…',
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
+                              color: s.textSecondary,
                             ),
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Icon(
                             Icons.keyboard_arrow_down_rounded,
                             size: 14,
-                            color: AppColors.textSecondary,
+                            color: s.textSecondary,
                           ),
                         ],
                       ),
@@ -253,12 +254,12 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                     child: Container(
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? AppColors.primaryContainer
-                            : AppColors.surfaceContainer,
+                            ? s.primaryContainer
+                            : s.surfaceContainer,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
-                              ? AppColors.primary
+                              ? s.primary
                               : Colors.transparent,
                           width: 1.5,
                         ),
@@ -272,11 +273,11 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                             size: 28,
                             iconSize: 16,
                             backgroundColor: isSelected
-                                ? AppColors.primary
-                                : AppColors.border,
+                                ? s.primaryDark
+                                : s.border,
                             iconColor: isSelected
                                 ? Colors.white
-                                : AppColors.textSecondary,
+                                : s.textSecondary,
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -290,8 +291,8 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.textPrimary,
+                                  ? s.primary
+                                  : s.textPrimary,
                             ),
                           ),
                         ],
@@ -342,10 +343,10 @@ class _NewTransactionPopupSheetState extends State<NewTransactionPopupSheet> {
               child: Text(
                 'Not answered? We\'ll keep it as $suggestedCategory and mark it for review.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 11,
-                  color: AppColors.textMuted,
+                  color: s.textMuted,
                 ),
               ),
             ),

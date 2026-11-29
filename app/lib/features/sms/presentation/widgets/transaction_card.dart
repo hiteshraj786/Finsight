@@ -44,23 +44,24 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     final tx = transaction;
     final isIgnored = tx.status == TransactionStatus.ignored;
     final maskedAcct = maskAccount(tx.accountLast4);
     final dateStr = _formatDate(tx.date);
-    final isAuto =
-        tx.categorySource == 'auto' &&
+    final hasCategory =
         tx.category.trim().isNotEmpty &&
         tx.category.toLowerCase() != 'uncategorized';
-    final categoryName = isAuto
+    final isAuto = tx.categorySource == 'auto' && hasCategory;
+    final categoryName = hasCategory
         ? CategoryMeta.sanitize(tx.category)
         : 'Uncategorized';
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: c.surface,
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppColors.border, width: 1.5),
+        border: Border.all(color: c.border, width: 1.5),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0F7F3DFF),
@@ -83,7 +84,7 @@ class TransactionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 CategoryIcon(
-                  category: isAuto ? categoryName : 'Uncategorized',
+                  category: categoryName,
                   size: 42,
                   iconSize: 22,
                 ),
@@ -102,8 +103,8 @@ class TransactionCard extends StatelessWidget {
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: isIgnored
-                              ? AppColors.ignoredText
-                              : AppColors.textPrimary,
+                              ? c.ignoredText
+                              : c.textPrimary,
                           decoration: isIgnored
                               ? TextDecoration.lineThrough
                               : null,
@@ -115,10 +116,10 @@ class TransactionCard extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
-                          color: isAuto
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                          fontWeight: isAuto
+                          color: hasCategory
+                              ? c.primary
+                              : c.textSecondary,
+                          fontWeight: hasCategory
                               ? FontWeight.w600
                               : FontWeight.w500,
                         ),
@@ -168,8 +169,8 @@ class TransactionCard extends StatelessWidget {
                                   Icons.check_circle_rounded,
                                   color:
                                       tx.status == TransactionStatus.confirmed
-                                      ? AppColors.credit
-                                      : const Color(0xFFD4CFE2),
+                                      ? c.credit
+                                      : c.borderLight,
                                   size: 22,
                                 ),
                               ),
@@ -184,8 +185,8 @@ class TransactionCard extends StatelessWidget {
                                 child: Icon(
                                   Icons.block_rounded,
                                   color: isIgnored
-                                      ? AppColors.debit
-                                      : const Color(0xFFD4CFE2),
+                                      ? c.debit
+                                      : c.borderLight,
                                   size: 22,
                                 ),
                               ),

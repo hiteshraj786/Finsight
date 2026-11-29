@@ -97,6 +97,7 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
       return;
     }
 
+    unawaited(_syncService.ensureListening());
     setState(() {
       _flowState = ShellFlowState.scanning;
       _scanChecked = 0;
@@ -181,7 +182,7 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
 
       case ShellFlowState.unreadableMessages:
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: SmsColors.of(context).background,
           appBar: AppBar(
             title: const Text('Unreadable Messages'),
             leading: IconButton(
@@ -207,7 +208,7 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
             final pendingCount = (snapshot.data ?? []).length;
 
             return Scaffold(
-              backgroundColor: AppColors.background,
+              backgroundColor: SmsColors.of(context).background,
               body: IndexedStack(
                 index: _currentTabIndex,
                 children: [
@@ -239,10 +240,8 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: AppTheme.lightTheme,
-      child: _buildContent(context),
-    );
+    return _buildContent(context);
   }
 }

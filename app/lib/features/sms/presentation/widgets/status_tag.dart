@@ -35,39 +35,40 @@ class StatusTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     Color bg;
     Color fg;
     String label;
 
     switch (type) {
       case StatusTagType.auto:
-        bg = AppColors.autoTagBg;
-        fg = AppColors.autoTagText;
+        bg = c.autoTagBg;
+        fg = c.autoTagText;
         label = customLabel ?? 'Auto';
         break;
       case StatusTagType.pending:
-        bg = AppColors.pendingBg;
-        fg = AppColors.pendingText;
+        bg = c.pendingBg;
+        fg = c.pendingText;
         label = customLabel ?? 'Pending';
         break;
       case StatusTagType.needsCheck:
-        bg = AppColors.needsCheckBg;
-        fg = AppColors.needsCheckText;
+        bg = c.needsCheckBg;
+        fg = c.needsCheckText;
         label = customLabel ?? 'Needs check';
         break;
       case StatusTagType.ignored:
-        bg = AppColors.ignoredBg;
-        fg = AppColors.ignoredText;
+        bg = c.ignoredBg;
+        fg = c.ignoredText;
         label = customLabel ?? 'Ignored';
         break;
       case StatusTagType.debit:
-        bg = AppColors.debitLight;
-        fg = AppColors.debit;
+        bg = c.debitLight;
+        fg = c.debit;
         label = customLabel ?? 'Debit';
         break;
       case StatusTagType.credit:
-        bg = AppColors.creditLight;
-        fg = AppColors.credit;
+        bg = c.creditLight;
+        fg = c.credit;
         label = customLabel ?? 'Credit';
         break;
     }

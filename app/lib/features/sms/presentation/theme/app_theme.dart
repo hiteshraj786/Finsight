@@ -146,3 +146,127 @@ class AppTheme {
     );
   }
 }
+
+/// Adaptive Light/Dark palette for the SMS / Activity presentation module.
+class SmsColors {
+  final Color primary;
+  final Color primaryDark;
+  final Color primaryContainer;
+  final Color accentGold;
+  final Color accentGoldLight;
+  final Color background;
+  final Color surface;
+  final Color surfaceContainer;
+  final Color border;
+  final Color borderLight;
+  final Color debit;
+  final Color debitLight;
+  final Color credit;
+  final Color creditLight;
+  final Color pendingText;
+  final Color pendingBg;
+  final Color needsCheckText;
+  final Color needsCheckBg;
+  final Color confirmedText;
+  final Color confirmedBg;
+  final Color ignoredText;
+  final Color ignoredBg;
+  final Color autoTagText;
+  final Color autoTagBg;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+
+  const SmsColors._({
+    required this.primary,
+    required this.primaryDark,
+    required this.primaryContainer,
+    required this.accentGold,
+    required this.accentGoldLight,
+    required this.background,
+    required this.surface,
+    required this.surfaceContainer,
+    required this.border,
+    required this.borderLight,
+    required this.debit,
+    required this.debitLight,
+    required this.credit,
+    required this.creditLight,
+    required this.pendingText,
+    required this.pendingBg,
+    required this.needsCheckText,
+    required this.needsCheckBg,
+    required this.confirmedText,
+    required this.confirmedBg,
+    required this.ignoredText,
+    required this.ignoredBg,
+    required this.autoTagText,
+    required this.autoTagBg,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+  });
+
+  static const light = SmsColors._(
+    primary: AppColors.primary,
+    primaryDark: AppColors.primaryDark,
+    primaryContainer: AppColors.primaryContainer,
+    accentGold: AppColors.accentGold,
+    accentGoldLight: AppColors.accentGoldLight,
+    background: AppColors.background,
+    surface: AppColors.surface,
+    surfaceContainer: AppColors.surfaceContainer,
+    border: AppColors.border,
+    borderLight: AppColors.borderLight,
+    debit: AppColors.debit,
+    debitLight: AppColors.debitLight,
+    credit: AppColors.credit,
+    creditLight: AppColors.creditLight,
+    pendingText: AppColors.pendingText,
+    pendingBg: AppColors.pendingBg,
+    needsCheckText: AppColors.needsCheckText,
+    needsCheckBg: AppColors.needsCheckBg,
+    confirmedText: AppColors.confirmedText,
+    confirmedBg: AppColors.confirmedBg,
+    ignoredText: AppColors.ignoredText,
+    ignoredBg: AppColors.ignoredBg,
+    autoTagText: AppColors.autoTagText,
+    autoTagBg: AppColors.autoTagBg,
+    textPrimary: AppColors.textPrimary,
+    textSecondary: AppColors.textSecondary,
+    textMuted: AppColors.textMuted,
+  );
+
+  static const dark = SmsColors._(
+    primary: Color(0xFFA475FF),
+    primaryDark: Color(0xFF7F3DFF),
+    primaryContainer: Color(0xFF2E1E52),
+    accentGold: Color(0xFFFBBF24),
+    accentGoldLight: Color(0xFF332612),
+    background: Color(0xFF121017),
+    surface: Color(0xFF1B1824),
+    surfaceContainer: Color(0xFF242031),
+    border: Color(0xFF363047),
+    borderLight: Color(0xFF2E293D),
+    debit: Color(0xFFFF6B76),
+    debitLight: Color(0xFF381A20),
+    credit: Color(0xFF34D399),
+    creditLight: Color(0xFF143127),
+    pendingText: Color(0xFFFBBF24),
+    pendingBg: Color(0xFF332612),
+    needsCheckText: Color(0xFFFBBF24),
+    needsCheckBg: Color(0xFF332612),
+    confirmedText: Color(0xFF34D399),
+    confirmedBg: Color(0xFF143127),
+    ignoredText: Color(0xFFA8A2B8),
+    ignoredBg: Color(0xFF2A2636),
+    autoTagText: Color(0xFFCBB6FF),
+    autoTagBg: Color(0xFF2E1E52),
+    textPrimary: Color(0xFFF4F3F8),
+    textSecondary: Color(0xFFABA5BD),
+    textMuted: Color(0xFF8C85A0),
+  );
+
+  static SmsColors of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+}

@@ -74,16 +74,17 @@ class CategoryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     final icon = CategoryMeta.getIcon(category);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.primaryContainer,
+        color: backgroundColor ?? c.primaryContainer,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: iconSize, color: iconColor ?? AppColors.primary),
+      child: Icon(icon, size: iconSize, color: iconColor ?? c.primary),
     );
   }
 }
@@ -104,6 +105,7 @@ class CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     final cleanName =
         CategoryRegistry.instance.find(category)?.name ??
         CategoryMeta.sanitize(category);
@@ -115,10 +117,10 @@ class CategoryChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryContainer : AppColors.surface,
+          color: isSelected ? c.primaryContainer : c.surface,
           borderRadius: BorderRadius.circular(AppTheme.pillRadius),
           border: Border.all(
-            color: isSelected ? Colors.transparent : AppColors.borderLight,
+            color: isSelected ? Colors.transparent : c.borderLight,
             width: 1,
           ),
         ),
@@ -129,7 +131,7 @@ class CategoryChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 14,
-                color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                color: isSelected ? c.primary : c.textSecondary,
               ),
               const SizedBox(width: 6),
             ],
@@ -139,7 +141,7 @@ class CategoryChip extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                color: isSelected ? c.primary : c.textSecondary,
               ),
             ),
           ],

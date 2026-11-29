@@ -15,8 +15,9 @@ class SmsPermissionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
@@ -31,37 +32,37 @@ class SmsPermissionScreen extends StatelessWidget {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
+                    color: c.primaryContainer,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(
+                  child: Icon(
                     Icons.security_rounded,
                     size: 42,
-                    color: AppColors.primary,
+                    color: c.primary,
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Instant Expense Tracking',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'FinSight converts your bank and UPI SMS into a private, organized financial overview.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                   height: 1.4,
                 ),
               ),
@@ -69,23 +70,26 @@ class SmsPermissionScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(color: c.border, width: 1.5),
                 ),
                 child: Column(
                   children: [
                     _buildFeatureRow(
+                      c,
                       Icons.mark_email_read_rounded,
                       'Only bank and payment messages are used',
                     ),
-                    Divider(height: 20, color: AppColors.border),
+                    Divider(height: 20, color: c.border),
                     _buildFeatureRow(
+                      c,
                       Icons.phonelink_lock_rounded,
                       'Your messages and transactions stay on this phone',
                     ),
-                    Divider(height: 20, color: AppColors.border),
+                    Divider(height: 20, color: c.border),
                     _buildFeatureRow(
+                      c,
                       Icons.touch_app_rounded,
                       'Nothing is finalized without your tap',
                     ),
@@ -112,28 +116,28 @@ class SmsPermissionScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFeatureRow(IconData icon, String text) {
+  Widget _buildFeatureRow(SmsColors c, IconData icon, String text) {
     return Row(
       children: [
         Container(
           width: 32,
           height: 32,
-          decoration: const BoxDecoration(
-            color: AppColors.primaryContainer,
+          decoration: BoxDecoration(
+            color: c.primaryContainer,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
-          child: Icon(icon, size: 18, color: AppColors.primary),
+          child: Icon(icon, size: 18, color: c.primary),
         ),
         const SizedBox(width: 14),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: AppColors.textPrimary,
+              color: c.textPrimary,
               height: 1.3,
             ),
           ),

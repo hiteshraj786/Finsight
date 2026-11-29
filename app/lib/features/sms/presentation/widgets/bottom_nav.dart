@@ -15,11 +15,12 @@ class FinSightBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1.0)),
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border, width: 1.0)),
+        boxShadow: const [
           BoxShadow(
             color: Color(0x0F7F3DFF),
             blurRadius: 16,
@@ -35,6 +36,7 @@ class FinSightBottomNav extends StatelessWidget {
             children: [
               Expanded(
                 child: _buildNavItem(
+                  c: c,
                   index: 0,
                   label: 'Review',
                   icon: Icons.checklist_rounded,
@@ -43,6 +45,7 @@ class FinSightBottomNav extends StatelessWidget {
               ),
               Expanded(
                 child: _buildNavItem(
+                  c: c,
                   index: 1,
                   label: 'Transactions',
                   icon: Icons.receipt_long_rounded,
@@ -56,13 +59,14 @@ class FinSightBottomNav extends StatelessWidget {
   }
 
   Widget _buildNavItem({
+    required SmsColors c,
     required int index,
     required String label,
     required IconData icon,
     int badgeCount = 0,
   }) {
     final isSelected = currentIndex == index;
-    final color = isSelected ? AppColors.primary : AppColors.textSecondary;
+    final color = isSelected ? c.primary : c.textSecondary;
 
     return InkWell(
       onTap: () => onTap(index),
@@ -84,7 +88,7 @@ class FinSightBottomNav extends StatelessWidget {
                         vertical: 1.5,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.debit,
+                        color: c.debit,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       constraints: const BoxConstraints(

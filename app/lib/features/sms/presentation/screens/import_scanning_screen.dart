@@ -18,8 +18,9 @@ class ImportScanningScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = SmsColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
@@ -31,41 +32,41 @@ class ImportScanningScreen extends StatelessWidget {
                 child: Container(
                   width: 72,
                   height: 72,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryContainer,
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 36,
                     height: 36,
                     child: CircularProgressIndicator(
                       strokeWidth: 3.5,
-                      color: AppColors.primary,
+                      color: c.primary,
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Scanning Inbox',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Reading banking and payment SMS messages…',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                 ),
               ),
               const SizedBox(height: 28),
@@ -76,16 +77,16 @@ class ImportScanningScreen extends StatelessWidget {
                     ? LinearProgressIndicator(
                         value: progress,
                         minHeight: 8,
-                        backgroundColor: AppColors.border,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.primary,
+                        backgroundColor: c.border,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          c.primary,
                         ),
                       )
-                    : const LinearProgressIndicator(
+                    : LinearProgressIndicator(
                         minHeight: 8,
-                        backgroundColor: AppColors.border,
+                        backgroundColor: c.border,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.primary,
+                          c.primary,
                         ),
                       ),
               ),
@@ -97,25 +98,25 @@ class ImportScanningScreen extends StatelessWidget {
                   vertical: 18,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(color: c.border, width: 1.5),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     StatCounter(label: 'Checked', value: '$checked'),
-                    Container(width: 1, height: 36, color: AppColors.border),
+                    Container(width: 1, height: 36, color: c.border),
                     StatCounter(
                       label: 'Found',
                       value: '$found',
-                      valueColor: AppColors.credit,
+                      valueColor: c.credit,
                     ),
-                    Container(width: 1, height: 36, color: AppColors.border),
+                    Container(width: 1, height: 36, color: c.border),
                     StatCounter(
                       label: 'Skipped',
                       value: '$skipped',
-                      valueColor: AppColors.textSecondary,
+                      valueColor: c.textSecondary,
                     ),
                   ],
                 ),
@@ -125,20 +126,20 @@ class ImportScanningScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(color: c.border, width: 1.5),
                 ),
                 child: Column(
-                  children: const [
+                  children: [
                     Row(
                       children: [
                         Icon(
                           Icons.lock_outline_rounded,
-                          color: AppColors.primary,
+                          color: c.primary,
                           size: 18,
                         ),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Processing happens on this phone. We don\'t save message text.',
@@ -146,13 +147,13 @@ class ImportScanningScreen extends StatelessWidget {
                               fontFamily: 'Inter',
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
+                              color: c.textPrimary,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
@@ -160,7 +161,7 @@ class ImportScanningScreen extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: c.textSecondary,
                         ),
                       ),
                     ),
