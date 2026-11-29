@@ -57,4 +57,26 @@ class InsightNotificationService {
     );
     await _plugin.show(id, title, body, details, payload: route);
   }
+
+  /// High-priority fallback alert used when a payment popup cannot be drawn
+  /// over other apps in the background (for instance from background SMS).
+  static Future<void> showPaymentAlert({
+    required int id,
+    required String title,
+    required String body,
+    String route = '/activity',
+  }) async {
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'finsight_payment_alerts',
+        'Payment alerts',
+        channelDescription:
+            'Alerts for newly detected payments when popup overlay is unavailable',
+        importance: Importance.high,
+        priority: Priority.high,
+        visibility: NotificationVisibility.private,
+      ),
+    );
+    await _plugin.show(id, title, body, details, payload: route);
+  }
 }

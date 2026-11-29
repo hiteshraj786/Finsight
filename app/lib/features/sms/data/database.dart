@@ -65,10 +65,15 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    beforeOpen: (_) => customStatement('PRAGMA busy_timeout = 5000'),
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA busy_timeout = 5000');
+      await customStatement('PRAGMA journal_mode = WAL');
+      await _createIndexes();
+    },
     onCreate: (m) async {
       await m.createAll();
       await _createPhase2Tables(m);
+      await _createIndexes();
       await seedBuiltInCategories();
     },
     onUpgrade: (m, from, to) async {
@@ -144,5 +149,23 @@ class AppDatabase extends _$AppDatabase {
       id INTEGER PRIMARY KEY AUTOINCREMENT, txn_id INTEGER NOT NULL, reason TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL)''',
     );
+  }
+
+  Future<void> _createIndexes() async {
+    const statements = [
+      'CREATE INDEX IF NOT EXISTS idx_transactions_status_date ON transactions(status, date DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_status_type_date ON transactions(status, type, date)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_dedupe_window ON transactions(amount_paise, type, party, date)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_normalized_party ON transactions(normalized_party)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category)',
+      'CREATE INDEX IF NOT EXISTS idx_unusual_flags_txn ON unusual_flags(txn_id)',
+      'CREATE INDEX IF NOT EXISTS idx_unusual_flags_status ON unusual_flags(status)',
+      'CREATE INDEX IF NOT EXISTS idx_recurring_merchant_amount ON recurring_patterns(merchant, amount)',
+      'CREATE INDEX IF NOT EXISTS idx_insights_type_message ON insights(type, message)',
+      'CREATE INDEX IF NOT EXISTS idx_insights_read_date ON insights(is_read, generated_at DESC)',
+    ];
+    for (final sql in statements) {
+      await customStatement(sql);
+    }
   }
 }

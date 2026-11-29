@@ -39,7 +39,7 @@ void insightWorkmanagerDispatcher() {
       }
       return true;
     } catch (error) {
-      debugPrint('Insights background task failed: $task $error');
+      debugPrint('Insights background task failed: $task (${error.runtimeType})');
       return false;
     }
   });
@@ -49,7 +49,6 @@ class InsightBackgroundJobs {
   static Future<void> initializeAndSchedule() async {
     await Workmanager().initialize(
       insightWorkmanagerDispatcher,
-      isInDebugMode: kDebugMode,
     );
     await Workmanager().registerPeriodicTask(
       _dailyTask,

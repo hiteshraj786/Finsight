@@ -12,6 +12,7 @@ import '../../features/sms/data/database.dart' as local;
 import '../../features/sms/models/transaction_status.dart';
 import 'auth_service.dart';
 import 'currency_service.dart';
+import 'finance_data_service.dart';
 import 'language_service.dart';
 
 class ProfileService {
@@ -111,8 +112,11 @@ class ProfileService {
     final user = AuthService.currentUser;
     if (user == null) throw const ProfileException('Your session has expired.');
     final cleanName = name.trim();
-    if (cleanName.isEmpty)
-      throw const ProfileException('Enter a name to continue.');
+    if (cleanName.isEmpty || cleanName.length > 100) {
+      throw const ProfileException(
+        'Enter a valid name (1 to 100 characters).',
+      );
+    }
     // Save the user's requested value first. This prevents a stale/missing
     // legacy profile row from making a successful edit look like a failure.
     await _cacheDisplayName(user.id, cleanName);
@@ -135,15 +139,33 @@ class ProfileService {
   }
 
   static Future<void> updatePreferences(ProfilePreferences preferences) async {
+    final cleanCurrency = preferences.currency.trim().toUpperCase();
+    final cleanLanguage = preferences.language.trim();
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(cleanCurrency)) {
+      throw const ProfileException('Unsupported currency preference.');
+    }
+    if (cleanLanguage.isEmpty || cleanLanguage.length > 40) {
+      throw const ProfileException('Unsupported language preference.');
+    }
+    if (!const {'light', 'dark', 'system'}.contains(preferences.theme)) {
+      throw const ProfileException('Unsupported theme preference.');
+    }
+    if (!const {'pin', 'biometric'}.contains(preferences.securityMethod)) {
+      throw const ProfileException('Unsupported security method.');
+    }
+    final sanitized = preferences.copyWith(
+      currency: cleanCurrency,
+      language: cleanLanguage,
+    );
     final user = AuthService.currentUser;
     if (user == null) throw const ProfileException('Your session has expired.');
-    await _cachePreferences(user.id, preferences);
-    CurrencyService.setCurrency(preferences.currency);
-    LanguageService.setLanguage(preferences.language);
+    await _cachePreferences(user.id, sanitized);
+    CurrencyService.setCurrency(sanitized.currency);
+    LanguageService.setLanguage(sanitized.language);
     try {
       await _client.from('profiles').upsert({
         'id': user.id,
-        ...preferences.toJson(),
+        ...sanitized.toJson(),
       });
     } catch (_) {
       // The local copy is deliberate: the UI remains usable before the
@@ -189,13 +211,40 @@ class ProfileService {
             ),
           );
         } catch (error) {
-          debugPrint('Cloud export unavailable; using local data: $error');
+          debugPrint('Cloud export unavailable (${error.runtimeType}); using local data.');
+        }
+      }
+      if (scope != ExportScope.transactions) {
+        final cachedAccounts = await FinanceDataService.getCachedAccounts();
+        final seenKeys = accounts
+            .map(
+              (a) =>
+                  '${a['provider_name']}|${a['masked_account_number']}|${a['account_type']}',
+            )
+            .toSet();
+        for (final a in cachedAccounts) {
+          final key =
+              '${a.providerName}|${a.maskedAccountNumber}|${a.accountType}';
+          if (seenKeys.contains(key)) continue;
+          seenKeys.add(key);
+          accounts.add({
+            'provider_name': a.providerName,
+            'masked_account_number': a.maskedAccountNumber,
+            'account_type': a.accountType,
+            'currency': a.currency,
+            'latest_balance': a.latestBalance,
+            'is_active': true,
+            'created_at':
+                a.balanceUpdatedAt?.toUtc().toIso8601String() ?? '',
+          });
         }
       }
       if (scope != ExportScope.accounts) {
-        transactions.addAll(await _loadLocalTransactions(startedAt));
+        transactions.addAll(
+          await loadLocalTransactions(startedAt, includePending: true),
+        );
       }
-      final output = _encodeExport(scope, format, accounts, transactions);
+      final output = encodeExport(scope, format, accounts, transactions);
       final directory = await getTemporaryDirectory();
       final stamp = DateTime.now()
           .toIso8601String()
@@ -220,40 +269,43 @@ class ProfileService {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> _loadLocalTransactions(
-    DateTime startedAt,
-  ) async {
-    final database = local.AppDatabase();
-    try {
-      final rows = await database
-          .customSelect(
-            'SELECT amount_paise, type, party, category, date FROM transactions '
-            'WHERE status = ? AND date >= ? ORDER BY date DESC',
-            variables: [
-              Variable.withString(TransactionStatus.confirmed.name),
-              Variable.withInt(startedAt.toUtc().millisecondsSinceEpoch),
-            ],
-          )
-          .get();
-      return rows
-          .map(
-            (row) => <String, dynamic>{
-              'amount': row.read<int>('amount_paise') / 100,
-              'direction': row.read<String>('type'),
-              'merchant': row.read<String>('party'),
-              'category': row.read<String>('category'),
-              'occurred_at': row.read<int>('date'),
-              'source': 'local_drift',
-              'account_id': null,
-            },
-          )
-          .toList();
-    } finally {
-      await database.close();
-    }
+  @visibleForTesting
+  static Future<List<Map<String, dynamic>>> loadLocalTransactions(
+    DateTime startedAt, {
+    local.AppDatabase? database,
+    bool includePending = false,
+  }) async {
+    final db = database ?? local.AppDatabase.instance;
+    final rows =
+        await (db.select(db.transactions)
+              ..where((t) {
+                final statusPred = includePending
+                    ? t.status.isNotValue(TransactionStatus.ignored.name)
+                    : t.status.equals(TransactionStatus.confirmed.name);
+                return statusPred &
+                    t.date.isBiggerOrEqualValue(startedAt.toUtc());
+              })
+              ..orderBy([
+                (t) => OrderingTerm(expression: t.date, mode: OrderingMode.desc),
+              ]))
+            .get();
+    return rows
+        .map(
+          (row) => <String, dynamic>{
+            'amount': row.amountPaise / 100,
+            'direction': row.type,
+            'merchant': row.party,
+            'category': row.category,
+            'occurred_at': row.date.toUtc().toIso8601String(),
+            'source': 'local_drift',
+            'account_id': null,
+          },
+        )
+        .toList();
   }
 
-  static String _encodeExport(
+  @visibleForTesting
+  static String encodeExport(
     ExportScope scope,
     ExportFormat format,
     List<Map<String, dynamic>> accounts,
@@ -263,8 +315,9 @@ class ProfileService {
       if (scope != ExportScope.transactions) 'accounts': accounts,
       if (scope != ExportScope.accounts) 'transactions': transactions,
     };
-    if (format == ExportFormat.json)
+    if (format == ExportFormat.json) {
       return const JsonEncoder.withIndent('  ').convert(selected);
+    }
 
     final lines = <String>[];
     if (scope != ExportScope.transactions) {
@@ -307,9 +360,18 @@ class ProfileService {
     return lines.join('\n');
   }
 
-  static String _csv(List<dynamic> fields) => fields
-      .map((value) => '"${(value ?? '').toString().replaceAll('"', '""')}"')
-      .join(',');
+  @visibleForTesting
+  static String encodeCsvCell(dynamic value) {
+    var text = (value ?? '').toString();
+    final trimmedLeft = text.trimLeft();
+    if (trimmedLeft.isNotEmpty &&
+        const {'=', '+', '-', '@', '\t', '\r'}.contains(trimmedLeft[0])) {
+      text = "'$text";
+    }
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  static String _csv(List<dynamic> fields) => fields.map(encodeCsvCell).join(',');
 }
 
 class UserProfile {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -15,9 +16,37 @@ class FinanceDataService {
 
   static SupabaseClient get _client => Supabase.instance.client;
   static const _accountsPrefix = 'finsight_finance_accounts_';
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+  static Future<void>? _cacheTail;
+
+  static Future<T> _serializedCache<T>(Future<T> Function() action) async {
+    final prev = _cacheTail;
+    final gate = Completer<void>();
+    _cacheTail = gate.future;
+    if (prev != null) {
+      await prev;
+    }
+    try {
+      return await action();
+    } finally {
+      if (identical(_cacheTail, gate.future)) {
+        _cacheTail = null;
+      }
+      gate.complete();
+    }
+  }
+
+  static const Set<String> _validAccountTypes = {
+    'savings',
+    'current',
+    'credit_card',
+    'loan',
+    'wallet',
+    'other',
+  };
 
   static String _generateUuid() {
-    final rnd = math.Random();
+    final rnd = math.Random.secure();
     final bytes = List<int>.generate(16, (_) => rnd.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40; // RFC4122 version 4
     bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant
@@ -84,7 +113,7 @@ class FinanceDataService {
           )
           .toList();
     } catch (e) {
-      debugPrint('Local transactions fetch error: $e');
+      debugPrint('Local transactions fetch error (${e.runtimeType})');
     }
 
     if (user != null && AuthService.isInitialized) {
@@ -124,6 +153,12 @@ class FinanceDataService {
             )
             .toList();
 
+        await _syncMissingCachedAccountsToCloud(
+          userId: user.id,
+          cached: cachedAccounts,
+          remote: accounts,
+        );
+
         final map = <String, FinanceAccount>{};
         for (final a in cachedAccounts) {
           map[a.id] = a;
@@ -151,7 +186,9 @@ class FinanceDataService {
           transactions: mergedTransactions,
         );
       } catch (e) {
-        debugPrint('Dashboard Supabase fetch failed: $e, using local cache.');
+        debugPrint(
+          'Dashboard Supabase fetch failed (${e.runtimeType}), using local cache.',
+        );
       }
     }
 
@@ -186,6 +223,12 @@ class FinanceDataService {
             )
             .toList();
 
+        await _syncMissingCachedAccountsToCloud(
+          userId: user.id,
+          cached: cached,
+          remote: remote,
+        );
+
         final map = <String, FinanceAccount>{};
         for (final a in cached) {
           map[a.id] = a;
@@ -198,7 +241,7 @@ class FinanceDataService {
         return merged;
       } catch (e) {
         debugPrint(
-          'Accounts Supabase fetch failed: $e, returning local cache.',
+          'Accounts Supabase fetch failed (${e.runtimeType}), returning local cache.',
         );
         return cached;
       }
@@ -207,10 +250,14 @@ class FinanceDataService {
   }
 
   static Future<FinanceAccount> loadAccount(String accountId) async {
+    final cleanId = accountId.trim();
+    if (cleanId.isEmpty) {
+      throw const FinanceDataException('This account is unavailable.');
+    }
     final user = AuthService.currentUser;
     final userId = user?.id ?? 'local_user';
     final cached = await _cachedAccounts(userId);
-    final match = cached.where((a) => a.id == accountId).firstOrNull;
+    final match = cached.where((a) => a.id == cleanId).firstOrNull;
     if (match != null) return match;
 
     if (user != null && AuthService.isInitialized) {
@@ -220,7 +267,8 @@ class FinanceDataService {
             .select(
               'id, provider_name, masked_account_number, account_type, currency, latest_balance, balance_updated_at, is_active',
             )
-            .eq('id', accountId)
+            .eq('id', cleanId)
+            .eq('user_id', user.id)
             .eq('is_active', true)
             .single();
         return FinanceAccount.fromJson(Map<String, dynamic>.from(row));
@@ -232,13 +280,16 @@ class FinanceDataService {
   static Future<List<FinanceTransaction>> loadAccountTransactions(
     String accountId,
   ) async {
+    final cleanId = accountId.trim();
+    if (cleanId.isEmpty) return [];
     final user = AuthService.currentUser;
     if (user != null && AuthService.isInitialized) {
       try {
         final rows = await _client
             .from('finance_transactions')
             .select('id, amount, direction, merchant, category, occurred_at')
-            .eq('account_id', accountId)
+            .eq('account_id', cleanId)
+            .eq('user_id', user.id)
             .order('occurred_at', ascending: false);
         return (rows as List<dynamic>)
             .map(
@@ -256,68 +307,135 @@ class FinanceDataService {
     AccountDraft draft, {
     String? accountId,
   }) async {
+    final cleanProvider = draft.providerName.trim();
+    if (cleanProvider.isEmpty || cleanProvider.length > 100) {
+      throw const FinanceDataException('Enter a valid account name.');
+    }
+    if (draft.balance.isNaN ||
+        draft.balance.isInfinite ||
+        draft.balance < 0 ||
+        draft.balance > 1e12) {
+      throw const FinanceDataException('Enter a valid non-negative balance.');
+    }
+    if (!_validAccountTypes.contains(draft.accountType)) {
+      throw const FinanceDataException('Unsupported account type.');
+    }
+    final cleanCurrency = draft.currency.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(cleanCurrency)) {
+      throw const FinanceDataException('Enter a valid 3-letter currency.');
+    }
+
+    final normalizedDraft = AccountDraft(
+      providerName: cleanProvider,
+      accountType: draft.accountType,
+      currency: cleanCurrency,
+      balance: draft.balance,
+      maskedAccountNumber: draft.maskedAccountNumber,
+    );
+
     final user = AuthService.currentUser;
     final userId = user?.id ?? 'local_user';
     final targetId = accountId ?? _generateUuid();
-    final values = draft.toJson();
+    final values = normalizedDraft.toJson();
 
     final newAccount = FinanceAccount(
       id: targetId,
-      providerName: draft.providerName,
+      providerName: cleanProvider,
       maskedAccountNumber: values['masked_account_number'] as String,
-      accountType: draft.accountType,
-      currency: draft.currency,
-      latestBalance: draft.balance,
+      accountType: normalizedDraft.accountType,
+      currency: cleanCurrency,
+      latestBalance: normalizedDraft.balance,
       balanceUpdatedAt: DateTime.now(),
     );
 
-    // Save locally first so the account is NEVER lost
-    final currentAccounts = await _cachedAccounts(userId);
-    final updatedList = List<FinanceAccount>.from(currentAccounts);
-    final existingIndex = updatedList.indexWhere((a) => a.id == targetId);
-    if (existingIndex >= 0) {
-      updatedList[existingIndex] = newAccount;
-    } else {
-      updatedList.add(newAccount);
-    }
-    await _cacheAccounts(userId, updatedList);
+    // Save locally first so the account is NEVER lost, serialized to avoid
+    // read-modify-write lost updates during concurrent saves.
+    await _serializedCache(() async {
+      final currentAccounts = await _cachedAccounts(userId);
+      final updatedList = List<FinanceAccount>.from(currentAccounts);
+      final existingIndex = updatedList.indexWhere((a) => a.id == targetId);
+      if (existingIndex >= 0) {
+        updatedList[existingIndex] = newAccount;
+      } else {
+        updatedList.add(newAccount);
+      }
+      await _cacheAccounts(userId, updatedList);
+    });
+    changes.value++;
 
     // Sync to Supabase if authenticated
     if (user != null && AuthService.isInitialized) {
       try {
         if (accountId == null) {
-          await _client.from('finance_accounts').insert({
-            ...values,
-            'id': targetId,
-            'user_id': user.id,
-          });
+          await _client.from('finance_accounts').upsert(
+            {...values, 'id': targetId, 'user_id': user.id},
+            onConflict: 'user_id,provider_name,masked_account_number,account_type',
+          );
         } else {
           await _client
               .from('finance_accounts')
               .update(values)
-              .eq('id', accountId);
+              .eq('id', accountId)
+              .eq('user_id', user.id);
         }
       } on PostgrestException catch (e) {
-        debugPrint('Supabase finance_accounts sync warning: ${e.message}');
+        debugPrint('Supabase finance_accounts sync warning (${e.code})');
       } catch (e) {
-        debugPrint('Supabase finance_accounts sync error: $e');
+        debugPrint('Supabase finance_accounts sync error (${e.runtimeType})');
       }
+    }
+  }
+
+  static Future<void> _syncMissingCachedAccountsToCloud({
+    required String userId,
+    required List<FinanceAccount> cached,
+    required List<FinanceAccount> remote,
+  }) async {
+    if (cached.isEmpty || !AuthService.isInitialized) return;
+    final remoteIds = remote.map((a) => a.id).toSet();
+    final missing = cached.where((a) => !remoteIds.contains(a.id)).toList();
+    if (missing.isEmpty) return;
+    for (final account in missing) {
+      try {
+        await _client.from('finance_accounts').upsert(
+          {
+            'id': account.id,
+            'user_id': userId,
+            'provider_name': account.providerName,
+            'masked_account_number': account.maskedAccountNumber,
+            'account_type': account.accountType,
+            'currency': account.currency,
+            'latest_balance': account.latestBalance,
+            'balance_updated_at':
+                (account.balanceUpdatedAt ?? DateTime.now())
+                    .toUtc()
+                    .toIso8601String(),
+            'is_active': true,
+          },
+          onConflict:
+              'user_id,provider_name,masked_account_number,account_type',
+        );
+      } catch (_) {}
     }
   }
 
   static Future<void> archiveAccount(String accountId) async {
     final user = AuthService.currentUser;
     final userId = user?.id ?? 'local_user';
-    final cached = await _cachedAccounts(userId);
-    final updated = cached.where((a) => a.id != accountId).toList();
-    await _cacheAccounts(userId, updated);
+    await _serializedCache(() async {
+      final cached = await _cachedAccounts(userId);
+      final updated = cached.where((a) => a.id != accountId).toList();
+      await _cacheAccounts(userId, updated);
+    });
+    changes.value++;
 
     if (user != null && AuthService.isInitialized) {
       try {
         await _client
             .from('finance_accounts')
             .update({'is_active': false})
-            .eq('id', accountId);
+            .eq('id', accountId)
+            .eq('user_id', user.id);
       } catch (_) {}
     }
   }
@@ -401,17 +519,39 @@ class FinanceAccount {
     _ => 'Account',
   };
 
-  factory FinanceAccount.fromJson(Map<String, dynamic> json) => FinanceAccount(
-    id: json['id'] as String? ?? 'acc_${DateTime.now().millisecondsSinceEpoch}',
-    providerName: json['provider_name'] as String? ?? 'Bank account',
-    maskedAccountNumber: json['masked_account_number'] as String? ?? '••••',
-    accountType: json['account_type'] as String? ?? 'other',
-    currency: json['currency'] as String? ?? 'INR',
-    latestBalance: (json['latest_balance'] as num?)?.toDouble() ?? 0.0,
-    balanceUpdatedAt: DateTime.tryParse(
-      json['balance_updated_at'] as String? ?? '',
-    ),
-  );
+  factory FinanceAccount.fromJson(Map<String, dynamic> json) {
+    final rawId = json['id']?.toString().trim();
+    final rawProvider = json['provider_name'] is String
+        ? (json['provider_name'] as String).trim()
+        : '';
+    final rawMask = json['masked_account_number'] is String
+        ? json['masked_account_number'] as String
+        : '••••';
+    final rawType = json['account_type'] is String
+        ? json['account_type'] as String
+        : 'other';
+    final rawCurrency = json['currency'] is String
+        ? json['currency'] as String
+        : 'INR';
+    final rawBalance = json['latest_balance'];
+    final balance = rawBalance is num && rawBalance.isFinite
+        ? rawBalance.toDouble()
+        : 0.0;
+    final rawUpdated = json['balance_updated_at'];
+    return FinanceAccount(
+      id: (rawId == null || rawId.isEmpty)
+          ? 'acc_${DateTime.now().millisecondsSinceEpoch}'
+          : rawId,
+      providerName: rawProvider.isEmpty ? 'Bank account' : rawProvider,
+      maskedAccountNumber: rawMask,
+      accountType: rawType,
+      currency: rawCurrency,
+      latestBalance: balance,
+      balanceUpdatedAt: rawUpdated is String
+          ? DateTime.tryParse(rawUpdated)
+          : null,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -476,19 +616,30 @@ class FinanceTransaction {
     required this.occurredAt,
   });
 
-  factory FinanceTransaction.fromJson(Map<String, dynamic> json) =>
-      FinanceTransaction(
-        id: json['id'] as String,
-        amount: (json['amount'] as num?)?.toDouble() ?? 0,
-        direction: json['direction'] == 'credit'
-            ? TransactionDirection.credit
-            : TransactionDirection.debit,
-        merchant: json['merchant'] as String? ?? 'Transaction',
-        category: json['category'] as String?,
-        occurredAt:
-            DateTime.tryParse(json['occurred_at'] as String? ?? '') ??
-            DateTime.now(),
-      );
+  factory FinanceTransaction.fromJson(Map<String, dynamic> json) {
+    final rawId = json['id']?.toString().trim();
+    final rawAmount = json['amount'];
+    final amount = rawAmount is num && rawAmount.isFinite
+        ? rawAmount.toDouble()
+        : 0.0;
+    final rawOccurred = json['occurred_at'];
+    return FinanceTransaction(
+      id: (rawId == null || rawId.isEmpty)
+          ? 'tx_${DateTime.now().millisecondsSinceEpoch}'
+          : rawId,
+      amount: amount,
+      direction: json['direction'] == 'credit'
+          ? TransactionDirection.credit
+          : TransactionDirection.debit,
+      merchant: json['merchant'] is String && (json['merchant'] as String).isNotEmpty
+          ? json['merchant'] as String
+          : 'Transaction',
+      category: json['category'] is String ? json['category'] as String : null,
+      occurredAt: rawOccurred is String
+          ? (DateTime.tryParse(rawOccurred) ?? DateTime.now())
+          : DateTime.now(),
+    );
+  }
 }
 
 class FinanceDataException implements Exception {

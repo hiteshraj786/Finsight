@@ -24,7 +24,7 @@ class SmsReader {
   }
 
   static RawSmsMessage fromTelephony(SmsMessage message) {
-    final date = message.date != null
+    final date = message.date != null && message.date! > 0
         ? DateTime.fromMillisecondsSinceEpoch(message.date!)
         : DateTime.now();
     return RawSmsMessage(

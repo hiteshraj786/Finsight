@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 
 import '../models/parsed_transaction.dart';
@@ -21,8 +23,28 @@ class ScanInsertResult {
 }
 
 class TransactionRepository {
+  static const int maxAmountPaise = 100000000000;
+  static final Expando<Future<void>> _dbWriteQueues = Expando<Future<void>>();
+
   final AppDatabase _db;
   final SmsCategorizer _defaultCategorizer;
+
+  Future<T> _serializedWrite<T>(Future<T> Function() action) async {
+    final prev = _dbWriteQueues[_db];
+    final gate = Completer<void>();
+    _dbWriteQueues[_db] = gate.future;
+    if (prev != null) {
+      await prev;
+    }
+    try {
+      return await action();
+    } finally {
+      if (identical(_dbWriteQueues[_db], gate.future)) {
+        _dbWriteQueues[_db] = null;
+      }
+      gate.complete();
+    }
+  }
 
   TransactionRepository({
     AppDatabase? db,
@@ -153,11 +175,29 @@ class TransactionRepository {
 
   Future<ScanInsertResult> insertNewFromScan(
     List<ParsedTransaction> list,
-  ) async {
+  ) => _serializedWrite(() async {
     int insertedCount = 0;
     int existingCount = 0;
 
+    for (final tx in list) {
+      if (tx.amountPaise <= 0 || tx.amountPaise > maxAmountPaise) {
+        throw ArgumentError.value(
+          tx.amountPaise,
+          'amountPaise',
+          'Transaction amount must be positive and within safe limits',
+        );
+      }
+    }
+
     await _db.transaction(() async {
+      final allUserRules = await _db.select(_db.merchantRules).get();
+      final ruleByNorm = <String, String>{
+        for (final r in allUserRules) r.normalizedParty: r.category,
+      };
+      final categories = await (_db.select(
+        _db.customCategories,
+      )..orderBy([(category) => OrderingTerm(expression: category.id)])).get();
+
       for (final tx in list) {
         final key = computeDedupeKey(tx);
         final existing = await _findExisting(tx, key);
@@ -166,20 +206,22 @@ class TransactionRepository {
           existingCount++;
         } else {
           final norm = normalizeParty(tx.party);
-          // Suggest category using learned user rules and default rules
           final userChoseCategory =
               tx.categorySource == 'user' && tx.category.isNotEmpty;
           final resolvedCategory = userChoseCategory
               ? tx.category
-              : await suggestCategory(tx.party);
+              : _suggestCategoryFromCache(
+                  tx.party,
+                  norm,
+                  ruleByNorm,
+                  allUserRules,
+                  categories,
+                );
           final finalCategory = userChoseCategory
               ? tx.category
-              : (resolvedCategory != 'Uncategorized' &&
-                        tx.category != 'Uncategorized'
+              : (resolvedCategory != 'Uncategorized'
                     ? resolvedCategory
-                    : resolvedCategory == 'Uncategorized'
-                    ? tx.category
-                    : resolvedCategory);
+                    : tx.category);
 
           await _db
               .into(_db.transactions)
@@ -199,7 +241,7 @@ class TransactionRepository {
                   dedupeKey: key,
                   createdAt: DateTime.now().toUtc(),
                   normalizedParty: Value(norm),
-                  categorySource: const Value('auto'),
+                  categorySource: Value(userChoseCategory ? 'user' : 'auto'),
                   paymentMethod: Value(tx.paymentMethod.name),
                 ),
                 mode: InsertMode.insertOrIgnore,
@@ -213,6 +255,51 @@ class TransactionRepository {
       inserted: insertedCount,
       alreadyExisting: existingCount,
     );
+  });
+
+  String _suggestCategoryFromCache(
+    String party,
+    String norm,
+    Map<String, String> ruleByNorm,
+    List<MerchantRule> allUserRules,
+    List<CustomCategory> categories,
+  ) {
+    if (norm.isEmpty) return uncategorizedCategory;
+    final exact = ruleByNorm[norm];
+    if (exact != null) return exact;
+
+    MerchantRule? bestRule;
+    int bestRuleLength = 0;
+    for (final rule in allUserRules) {
+      if (norm.contains(rule.normalizedParty) ||
+          rule.normalizedParty.contains(norm)) {
+        if (rule.normalizedParty.length > bestRuleLength) {
+          bestRuleLength = rule.normalizedParty.length;
+          bestRule = rule;
+        }
+      }
+    }
+    if (bestRule != null) return bestRule.category;
+
+    String? keywordCategory;
+    var keywordLength = 0;
+    final lowerParty = party.toLowerCase();
+    for (final category in categories) {
+      for (final keyword in CategoryDefinition.parseKeywords(
+        category.keywords,
+      )) {
+        if (lowerParty.contains(keyword) && keyword.length >= keywordLength) {
+          keywordLength = keyword.length;
+          keywordCategory = category.name;
+        }
+      }
+    }
+    if (keywordCategory != null) return keywordCategory;
+
+    final defaultCat = _defaultCategorizer.categorize(party);
+    return defaultCat == uncategorizedCategory
+        ? uncategorizedCategory
+        : defaultCat;
   }
 
   Future<Transaction?> _findExisting(ParsedTransaction tx, String key) async {
@@ -234,7 +321,40 @@ class TransactionRepository {
                   row.date.isSmallerOrEqualValue(upper),
             ))
             .get();
-    return candidates.isEmpty ? null : candidates.first;
+    if (candidates.isNotEmpty) return candidates.first;
+
+    // Cross-channel dedupe (UPI notification <-> Bank SMS) within ±2 minutes.
+    final incomingIsNotif = (tx.sender ?? '').startsWith('NOTIF:');
+    final crossLower = tx.date.toUtc().subtract(const Duration(minutes: 2));
+    final crossUpper = tx.date.toUtc().add(const Duration(minutes: 2));
+    final crossCandidates =
+        await (_db.select(_db.transactions)..where(
+              (row) =>
+                  row.amountPaise.equals(tx.amountPaise) &
+                  row.type.equals(tx.type.name) &
+                  row.date.isBiggerOrEqualValue(crossLower) &
+                  row.date.isSmallerOrEqualValue(crossUpper),
+            ))
+            .get();
+    final normIncoming = normalizeParty(tx.party);
+    for (final row in crossCandidates) {
+      final existingIsNotif = row.senderId.startsWith('NOTIF:');
+      if (incomingIsNotif == existingIsNotif) continue;
+      final normExisting = normalizeParty(row.party);
+      final eitherUnknown =
+          normIncoming.isEmpty ||
+          normExisting.isEmpty ||
+          normIncoming == 'unknown' ||
+          normExisting == 'unknown';
+      final partyOverlap =
+          normIncoming == normExisting ||
+          normIncoming.contains(normExisting) ||
+          normExisting.contains(normIncoming);
+      if (eitherUnknown || partyOverlap) {
+        return row;
+      }
+    }
+    return null;
   }
 
   Stream<List<ParsedTransaction>> watchAll({
@@ -351,8 +471,22 @@ class TransactionRepository {
       _db.transactions,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
 
-    final effectiveParty = party ?? current?.party ?? '';
-    final effectiveCategory = category ?? current?.category ?? 'Uncategorized';
+    String? cleanParty = party?.trim();
+    if (cleanParty != null) {
+      if (cleanParty.isEmpty) {
+        cleanParty = null;
+      } else if (cleanParty.length > 100) {
+        cleanParty = cleanParty.substring(0, 100);
+      }
+    }
+    String? cleanCategory = category?.trim();
+    if (cleanCategory != null && cleanCategory.length > 40) {
+      cleanCategory = cleanCategory.substring(0, 40);
+    }
+
+    final effectiveParty = cleanParty ?? current?.party ?? '';
+    final effectiveCategory =
+        cleanCategory ?? current?.category ?? 'Uncategorized';
     final norm = normalizeParty(effectiveParty);
 
     if (effectiveCategory.isNotEmpty && effectiveCategory != 'Uncategorized') {
@@ -370,8 +504,10 @@ class TransactionRepository {
       _db.transactions,
     )..where((t) => t.id.equals(id))).write(
       TransactionsCompanion(
-        party: party != null ? Value(party) : const Value.absent(),
-        category: category != null ? Value(category) : const Value.absent(),
+        party: cleanParty != null ? Value(cleanParty) : const Value.absent(),
+        category: cleanCategory != null
+            ? Value(cleanCategory)
+            : const Value.absent(),
         normalizedParty: Value(norm),
         categorySource: const Value('user'),
       ),

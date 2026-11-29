@@ -40,19 +40,28 @@ class CategoryRepository {
     required String iconKey,
     String keywords = '',
   }) async {
-    final clean = await _validateName(name);
-    await _db
-        .into(_db.customCategories)
-        .insert(
-          CustomCategoriesCompanion.insert(
-            name: clean,
-            iconKey: Value(iconKey),
-            keywords: Value(
-              CategoryDefinition.parseKeywords(keywords).join(','),
-            ),
-            createdAt: DateTime.now().toUtc(),
-          ),
-        );
+    final cleanIcon = _validateIconKey(iconKey);
+    final cleanKeywords = _validateKeywords(keywords);
+    await _db.transaction(() async {
+      final clean = await _validateName(name);
+      try {
+        await _db
+            .into(_db.customCategories)
+            .insert(
+              CustomCategoriesCompanion.insert(
+                name: clean,
+                iconKey: Value(cleanIcon),
+                keywords: Value(cleanKeywords),
+                createdAt: DateTime.now().toUtc(),
+              ),
+            );
+      } catch (error) {
+        if (error.toString().toLowerCase().contains('unique')) {
+          throw CategoryException('You already have a category called "$clean".');
+        }
+        rethrow;
+      }
+    });
   }
 
   Future<void> update(
@@ -65,15 +74,17 @@ class CategoryRepository {
     if (id == null) {
       throw const CategoryException('This category cannot be edited.');
     }
-    final clean = await _validateName(name, exceptId: id);
+    final cleanIcon = _validateIconKey(iconKey);
+    final cleanKeywords = _validateKeywords(keywords);
     await _db.transaction(() async {
+      final clean = await _validateName(name, exceptId: id);
       await (_db.update(
         _db.customCategories,
       )..where((row) => row.id.equals(id))).write(
         CustomCategoriesCompanion(
           name: Value(clean),
-          iconKey: Value(iconKey),
-          keywords: Value(CategoryDefinition.parseKeywords(keywords).join(',')),
+          iconKey: Value(cleanIcon),
+          keywords: Value(cleanKeywords),
         ),
       );
       if (clean != category.name) {
@@ -84,6 +95,10 @@ class CategoryRepository {
         await (_db.update(_db.merchantRules)
               ..where((rule) => rule.category.equals(category.name)))
             .write(MerchantRulesCompanion(category: Value(clean)));
+        await _db.customUpdate(
+          'UPDATE budgets SET category_id = ? WHERE category_id = ?',
+          variables: [Variable.withString(clean), Variable.withString(category.name)],
+        );
       }
     });
   }
@@ -126,5 +141,24 @@ class CategoryRepository {
       throw CategoryException('You already have a category called "$clean".');
     }
     return clean;
+  }
+
+  String _validateIconKey(String iconKey) {
+    final clean = iconKey.trim();
+    if (clean.isEmpty ||
+        clean.length > 40 ||
+        !RegExp(r'^[a-z0-9_]+$').hasMatch(clean)) {
+      throw const CategoryException('Unsupported category icon.');
+    }
+    return clean;
+  }
+
+  String _validateKeywords(String keywords) {
+    if (keywords.length > 500) {
+      throw const CategoryException(
+        'Category keywords must be 500 characters or fewer.',
+      );
+    }
+    return CategoryDefinition.parseKeywords(keywords).join(',');
   }
 }

@@ -110,49 +110,78 @@ class AnomalyDetector {
     final transactions = all.where((t) => t.isDebit).toList()
       ..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
     final flags = <UnusualFlag>[];
-    for (final transaction in transactions) {
-      final before = transactions.where(
-        (other) =>
-            other.id != transaction.id &&
-            !other.occurredAt.isAfter(transaction.occurredAt) &&
-            other.occurredAt.isAfter(
-              transaction.occurredAt.subtract(const Duration(days: 90)),
-            ),
-      );
-      final category = before
-          .where((t) => t.category == transaction.category)
-          .toList();
-      final merchant = before
-          .where(
-            (t) =>
-                (t.normalizedMerchant.isEmpty
-                    ? normalizeMerchant(t.merchant)
-                    : t.normalizedMerchant) ==
-                (transaction.normalizedMerchant.isEmpty
-                    ? normalizeMerchant(transaction.merchant)
-                    : transaction.normalizedMerchant),
-          )
-          .toList();
+    final byCategory = <String, List<InsightTransaction>>{};
+    final byMerchant = <String, List<InsightTransaction>>{};
+    final catStart = <String, int>{};
+    final merchStart = <String, int>{};
+    const window = Duration(days: 90);
+
+    for (var i = 0; i < transactions.length; i++) {
+      final transaction = transactions[i];
+      final cutoff = transaction.occurredAt.subtract(window);
+      final merchKey = transaction.normalizedMerchant.isEmpty
+          ? normalizeMerchant(transaction.merchant)
+          : transaction.normalizedMerchant;
+
+      final catList = byCategory.putIfAbsent(transaction.category, () => []);
+      var cIdx = catStart[transaction.category] ?? 0;
+      while (cIdx < catList.length && !catList[cIdx].occurredAt.isAfter(cutoff)) {
+        cIdx++;
+      }
+      catStart[transaction.category] = cIdx;
+
+      final merchList = byMerchant.putIfAbsent(merchKey, () => []);
+      var mIdx = merchStart[merchKey] ?? 0;
+      while (mIdx < merchList.length && !merchList[mIdx].occurredAt.isAfter(cutoff)) {
+        mIdx++;
+      }
+      merchStart[merchKey] = mIdx;
+
+      // Include equal-timestamp peers in same group while excluding self id.
+      var j = i + 1;
+      final sameTimeCats = <InsightTransaction>[];
+      final sameTimeMerchs = <InsightTransaction>[];
+      while (j < transactions.length &&
+          transactions[j].occurredAt == transaction.occurredAt) {
+        final peer = transactions[j];
+        if (peer.id != transaction.id) {
+          if (peer.category == transaction.category) sameTimeCats.add(peer);
+          final peerMerch = peer.normalizedMerchant.isEmpty
+              ? normalizeMerchant(peer.merchant)
+              : peer.normalizedMerchant;
+          if (peerMerch == merchKey) sameTimeMerchs.add(peer);
+        }
+        j++;
+      }
+
+      final categoryValues = <int>[
+        for (var k = cIdx; k < catList.length; k++)
+          if (catList[k].id != transaction.id) catList[k].amountPaise,
+        for (final peer in sameTimeCats) peer.amountPaise,
+      ];
+      final merchantSlice = <InsightTransaction>[
+        for (var k = mIdx; k < merchList.length; k++)
+          if (merchList[k].id != transaction.id) merchList[k],
+        ...sameTimeMerchs,
+      ];
+
       final reasons = <String>[];
-      if (category.length >= 5) {
-        final mean = _mean(category.map((t) => t.amountPaise));
-        final deviation = _standardDeviation(
-          category.map((t) => t.amountPaise),
-          mean,
-        );
+      if (categoryValues.length >= 5) {
+        final mean = _mean(categoryValues);
+        final deviation = _standardDeviation(categoryValues, mean);
         if (transaction.amountPaise > mean + 2 * deviation) {
           reasons.add('Unusually high for ${transaction.category}');
         }
       }
-      if (merchant.isNotEmpty) {
-        final average = _mean(merchant.map((t) => t.amountPaise));
+      if (merchantSlice.isNotEmpty) {
+        final average = _mean(merchantSlice.map((t) => t.amountPaise));
         if (average > 0 && transaction.amountPaise > average * 3) {
           reasons.add(
             'More than 3x your usual ${transaction.merchant} payment',
           );
         }
       }
-      final duplicate = merchant.any(
+      final duplicate = merchantSlice.any(
         (t) =>
             t.amountPaise == transaction.amountPaise &&
             transaction.occurredAt.difference(t.occurredAt).inHours.abs() <= 48,
@@ -167,6 +196,8 @@ class AnomalyDetector {
           ),
         );
       }
+      catList.add(transaction);
+      merchList.add(transaction);
     }
     return flags;
   }
@@ -191,14 +222,13 @@ class BudgetEngine {
               t.occurredAt.isBefore(range.$2),
         )
         .fold(0, (sum, t) => sum + t.amountPaise);
-    final ratio = budget.limitAmountPaise == 0
-        ? 0
-        : actual / budget.limitAmountPaise;
-    final status = ratio > 1
-        ? BudgetStatus.over
-        : ratio >= budget.alertThreshold
-        ? BudgetStatus.nearLimit
-        : BudgetStatus.onTrack;
+    final status = budget.limitAmountPaise <= 0
+        ? (actual > 0 ? BudgetStatus.over : BudgetStatus.onTrack)
+        : (actual / budget.limitAmountPaise > 1
+              ? BudgetStatus.over
+              : actual / budget.limitAmountPaise >= budget.alertThreshold
+              ? BudgetStatus.nearLimit
+              : BudgetStatus.onTrack);
     final days = math.max(1, range.$2.difference(_day(now)).inDays);
     return BudgetEvaluation(
       budget: budget,
@@ -237,6 +267,7 @@ class CashflowProjector {
     required Iterable<InsightTransaction> history,
     required int windowDays,
   }) {
+    final safeWindowDays = math.max(0, windowDays);
     final now = _day(clock());
     final recurringMerchants = recurring
         .where((p) => p.status != RecurringStatus.ignored)
@@ -258,7 +289,7 @@ class CashflowProjector {
         math.max(1, now.difference(sampleStart).inDays);
     final points = <CashflowPoint>[];
     var balance = currentBalancePaise;
-    for (var offset = 0; offset <= windowDays; offset++) {
+    for (var offset = 0; offset <= safeWindowDays; offset++) {
       final day = now.add(Duration(days: offset));
       if (offset > 0) {
         balance -= dailyDiscretionary.round();
@@ -283,7 +314,7 @@ class CashflowProjector {
                   !_day(p.nextExpectedDate).isBefore(now) &&
                   !_day(
                     p.nextExpectedDate,
-                  ).isAfter(now.add(Duration(days: windowDays))),
+                  ).isAfter(now.add(Duration(days: safeWindowDays))),
             )
             .toList()
           ..sort((a, b) => a.nextExpectedDate.compareTo(b.nextExpectedDate));
@@ -360,7 +391,7 @@ class InsightGenerator {
       final previous = previousCategorySpend[category] ?? 0;
       if (previous > 0 && current > previous) {
         final percent = ((current - previous) / previous * 100).round();
-        if (percent >= 10)
+        if (percent >= 10) {
           generated.add(
             GeneratedInsight(
               type: 'spending_change',
@@ -368,6 +399,7 @@ class InsightGenerator {
               generatedAt: clock(),
             ),
           );
+        }
       }
     });
     final due = recurring
@@ -379,7 +411,7 @@ class InsightGenerator {
               ).difference(_day(clock())).inDays.between(0, 7),
         )
         .length;
-    if (due > 0)
+    if (due > 0) {
       generated.add(
         GeneratedInsight(
           type: 'recurring_due',
@@ -387,6 +419,7 @@ class InsightGenerator {
           generatedAt: clock(),
         ),
       );
+    }
     return generated;
   }
 }

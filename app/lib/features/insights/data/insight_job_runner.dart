@@ -122,8 +122,9 @@ class InsightJobRunner {
           .firstOrNull;
       if (insight.type == 'budget_over' &&
           budget != null &&
-          !budget.budget.notifyOnOver)
+          !budget.budget.notifyOnOver) {
         continue;
+      }
       await InsightNotificationService.show(
         id: insight.message.hashCode.abs(),
         title: insight.type.startsWith('budget')

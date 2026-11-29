@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/services/local_data_wiper.dart';
 import '../../../core/services/pin_service.dart';
 import '../../../core/services/profile_service.dart';
 import '../../../core/services/biometric_service.dart';
@@ -49,10 +51,13 @@ class _EnterPinScreenState extends State<EnterPinScreen> {
       final authenticated = await BiometricService.authenticate(
         reason: 'Authenticate to unlock FinSight',
       );
-      if (authenticated && mounted) {
-        Navigator.of(
-          context,
-        ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      if (authenticated) {
+        PinService.markUnlocked();
+        if (mounted) {
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+        }
       }
     } finally {
       if (mounted) setState(() => _isAuthenticating = false);
@@ -147,7 +152,9 @@ class _EnterPinScreenState extends State<EnterPinScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(context);
+              await AuthService.signOut();
               await PinService.clearAll();
+              await LocalDataWiper.wipeAll();
               if (context.mounted) {
                 Navigator.of(
                   context,
@@ -164,10 +171,17 @@ class _EnterPinScreenState extends State<EnterPinScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
       backgroundColor: AppColors.primary,
       body: SafeArea(
-        child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
           children: [
             const Spacer(flex: 1),
 
@@ -316,6 +330,11 @@ class _EnterPinScreenState extends State<EnterPinScreen> {
             const SizedBox(height: 20),
           ],
         ),
+              ),
+            ),
+          ),
+        ),
+      ),
       ),
     );
   }

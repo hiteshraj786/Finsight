@@ -5,10 +5,12 @@ import '../../data/models/category_definition.dart';
 import '../../data/repositories/category_repository.dart';
 
 class CategoryRegistry extends ChangeNotifier {
-  CategoryRegistry._(this._repository);
+  CategoryRegistry._([CategoryRepository? repository])
+    : _repository = repository;
 
-  static final instance = CategoryRegistry._(CategoryRepository());
-  final CategoryRepository _repository;
+  static final instance = CategoryRegistry._();
+  CategoryRepository? _repository;
+  CategoryRepository get _repo => _repository ??= CategoryRepository();
   List<CategoryDefinition> _stored = const [];
 
   List<CategoryDefinition> get editable => _stored;
@@ -30,7 +32,7 @@ class CategoryRegistry extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      _stored = await _repository.getStored();
+      _stored = await _repo.getStored();
     } catch (error) {
       debugPrint('Could not load categories: $error');
     }
@@ -42,7 +44,7 @@ class CategoryRegistry extends ChangeNotifier {
     required String iconKey,
     String keywords = '',
   }) async {
-    await _repository.add(name: name, iconKey: iconKey, keywords: keywords);
+    await _repo.add(name: name, iconKey: iconKey, keywords: keywords);
     await load();
   }
 
@@ -52,7 +54,7 @@ class CategoryRegistry extends ChangeNotifier {
     required String iconKey,
     String keywords = '',
   }) async {
-    await _repository.update(
+    await _repo.update(
       category,
       name: name,
       iconKey: iconKey,
@@ -62,12 +64,12 @@ class CategoryRegistry extends ChangeNotifier {
   }
 
   Future<void> delete(CategoryDefinition category) async {
-    await _repository.delete(category);
+    await _repo.delete(category);
     await load();
   }
 
   Future<int> restoreBuiltIns() async {
-    final added = await _repository.restoreBuiltIns();
+    final added = await _repo.restoreBuiltIns();
     await load();
     return added;
   }

@@ -534,7 +534,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _evaluations.length,
-                      separatorBuilder: (_, index) => const SizedBox(height: 14),
+                      separatorBuilder: (_, index) =>
+                          const SizedBox(height: 14),
                       itemBuilder: (context, i) {
                         final item = _evaluations[i];
                         return _buildGoalCard(item, scheme);

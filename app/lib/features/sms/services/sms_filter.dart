@@ -101,8 +101,13 @@ class SmsFilter {
     'purchase of',
   ];
 
+  static const int maxSmsBodyLength = 4096;
+
   FilterResult evaluate(String body, {String? sender}) {
-    final lower = body.toLowerCase();
+    final bounded = body.length > maxSmsBodyLength
+        ? body.substring(0, maxSmsBodyLength)
+        : body;
+    final lower = bounded.toLowerCase();
     final isLowConf = isSenderLowConfidence(sender);
 
     // 1. Check reminder / future phrases
@@ -170,7 +175,7 @@ class SmsFilter {
     }
 
     // 5. Must contain an amount
-    if (!amountRegex.hasMatch(body)) {
+    if (!amountRegex.hasMatch(bounded)) {
       return FilterResult(
         isAccepted: false,
         rejectionReason: RejectionReason.noAmount,

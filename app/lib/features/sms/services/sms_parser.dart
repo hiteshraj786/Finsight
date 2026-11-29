@@ -5,6 +5,9 @@ import 'sms_categorizer.dart';
 import 'payment_method_detector.dart';
 
 class SmsParser {
+  static const int maxSmsBodyLength = 4096;
+  static const int maxAmountRupees = 1000000000;
+
   final SmsCategorizer categorizer;
 
   const SmsParser({this.categorizer = const SmsCategorizer()});
@@ -104,10 +107,13 @@ class SmsParser {
     bool isLowConfidence = false,
   }) {
     try {
-      final body = message.body;
+      final rawBody = message.body;
+      final body = rawBody.length > maxSmsBodyLength
+          ? rawBody.substring(0, maxSmsBodyLength)
+          : rawBody;
 
       final amountPaise = _parseAmountPaise(body);
-      if (amountPaise == null) {
+      if (amountPaise == null || amountPaise <= 0) {
         return null;
       }
 
@@ -195,8 +201,11 @@ class SmsParser {
     final cleanStr = rawAmount.replaceAll(',', '').trim();
     if (cleanStr.contains('.')) {
       final parts = cleanStr.split('.');
+      if (parts.length > 2) return null;
       final rupees = int.tryParse(parts[0]);
-      if (rupees == null) return null;
+      if (rupees == null || rupees < 0 || rupees > maxAmountRupees) {
+        return null;
+      }
 
       var decimalPart = parts.length > 1 ? parts[1] : '0';
       if (decimalPart.length == 1) {
@@ -204,11 +213,15 @@ class SmsParser {
       } else if (decimalPart.length > 2) {
         decimalPart = decimalPart.substring(0, 2);
       }
-      final paise = int.tryParse(decimalPart) ?? 0;
-      return rupees * 100 + paise;
+      final paise = int.tryParse(decimalPart);
+      if (paise == null || paise < 0) return null;
+      final total = rupees * 100 + paise;
+      return total > 0 ? total : null;
     } else {
       final rupees = int.tryParse(cleanStr);
-      if (rupees == null) return null;
+      if (rupees == null || rupees <= 0 || rupees > maxAmountRupees) {
+        return null;
+      }
       return rupees * 100;
     }
   }

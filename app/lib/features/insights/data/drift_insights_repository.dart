@@ -40,11 +40,12 @@ class DriftInsightsRepository implements InsightsRepository {
 
   @override
   Future<List<MerchantSpend>> topMerchants(DateTime from, DateTime to, {int limit = 10}) async {
+    final safeLimit = limit.clamp(1, 200);
     final rows = await _db.customSelect('''SELECT party AS label, SUM(amount_paise) AS total, COUNT(*) AS count
       FROM transactions WHERE status=? AND type=? AND date>=? AND date<?
       GROUP BY normalized_party, party ORDER BY total DESC LIMIT ?''', variables: [
       Variable.withString('confirmed'), Variable.withString('debit'), Variable.withDateTime(from.toUtc()),
-      Variable.withDateTime(to.toUtc()), Variable.withInt(limit),
+      Variable.withDateTime(to.toUtc()), Variable.withInt(safeLimit),
     ]).get();
     var rank = 1;
     final totalSpend = rows.fold<int>(0, (sum, r) => sum + r.read<int>('total'));
@@ -62,7 +63,13 @@ class DriftInsightsRepository implements InsightsRepository {
     }).toList();
   }
 
+  static const _allowedAggregateColumns = {'category', 'party', 'normalized_party'};
+
   Future<List<(String, int, int)>> _aggregate(String select, String group, DateTime from, DateTime to) async {
+    if (!_allowedAggregateColumns.contains(select) ||
+        !_allowedAggregateColumns.contains(group)) {
+      throw ArgumentError('Invalid aggregate column');
+    }
     final rows = await _db.customSelect('''SELECT $select AS label, SUM(amount_paise) AS total, COUNT(*) AS count
       FROM transactions WHERE status=? AND type=? AND date>=? AND date<?
       GROUP BY $group ORDER BY total DESC''', variables: [
@@ -74,36 +81,63 @@ class DriftInsightsRepository implements InsightsRepository {
   @override
   Future<List<Budget>> getBudgets() async {
     return (await _rows('SELECT * FROM budgets')).map((r) => Budget(
-      id: r.read<int>('id'), categoryId: r.read<String>('category_id'), limitAmountPaise: r.read<int>('limit_amount'),
-      period: BudgetPeriod.values.byName(r.read<String>('period')), alertThreshold: r.read<double>('alert_threshold'),
-      notifyOnOver: (r.data['notify_on_over'] == 1 || r.data['notify_on_over'] == true), createdAt: _date(r, 'created_at'),
+      id: r.read<int>('id'),
+      categoryId: r.read<String>('category_id'),
+      limitAmountPaise: r.read<int>('limit_amount'),
+      period: _enumOrDefault(BudgetPeriod.values, r.read<String>('period'), BudgetPeriod.monthly),
+      alertThreshold: r.read<double>('alert_threshold'),
+      notifyOnOver: (r.data['notify_on_over'] == 1 || r.data['notify_on_over'] == true),
+      createdAt: _date(r, 'created_at'),
     )).toList();
   }
 
   @override
-  Future<int> saveBudget(Budget value) => value.id == null
-      ? _db.customInsert('INSERT INTO budgets (category_id,limit_amount,period,alert_threshold,notify_on_over,created_at) VALUES (?,?,?,?,?,?)',
-          variables: [_s(value.categoryId), _i(value.limitAmountPaise), _s(value.period.name), _d(value.alertThreshold), _b(value.notifyOnOver), _time(value.createdAt)])
-      : _db.customUpdate('UPDATE budgets SET category_id=?,limit_amount=?,period=?,alert_threshold=?,notify_on_over=?,created_at=? WHERE id=?',
-          variables: [_s(value.categoryId), _i(value.limitAmountPaise), _s(value.period.name), _d(value.alertThreshold), _b(value.notifyOnOver), _time(value.createdAt), _i(value.id!)]);
+  Future<int> saveBudget(Budget value) async {
+    final category = value.categoryId.trim();
+    if (category.isEmpty) {
+      throw ArgumentError.value(value.categoryId, 'categoryId', 'Category is required');
+    }
+    if (value.limitAmountPaise <= 0 || value.limitAmountPaise > 100000000000) {
+      throw ArgumentError.value(value.limitAmountPaise, 'limitAmountPaise', 'Limit must be positive and bounded');
+    }
+    if (value.alertThreshold.isNaN || value.alertThreshold < 0.1 || value.alertThreshold > 1.0) {
+      throw ArgumentError.value(value.alertThreshold, 'alertThreshold', 'Threshold must be between 0.1 and 1.0');
+    }
+    return value.id == null
+        ? _db.customInsert('INSERT INTO budgets (category_id,limit_amount,period,alert_threshold,notify_on_over,created_at) VALUES (?,?,?,?,?,?)',
+            variables: [_s(category), _i(value.limitAmountPaise), _s(value.period.name), _d(value.alertThreshold), _b(value.notifyOnOver), _time(value.createdAt)])
+        : _db.customUpdate('UPDATE budgets SET category_id=?,limit_amount=?,period=?,alert_threshold=?,notify_on_over=?,created_at=? WHERE id=?',
+            variables: [_s(category), _i(value.limitAmountPaise), _s(value.period.name), _d(value.alertThreshold), _b(value.notifyOnOver), _time(value.createdAt), _i(value.id!)]);
+  }
 
   @override
   Future<List<RecurringPattern>> getRecurringPatterns() async => (await _rows('SELECT * FROM recurring_patterns')).map((r) => RecurringPattern(
-    id: r.read<int>('id'), merchant: r.read<String>('merchant'), amountPaise: r.read<int>('amount'), intervalDays: r.read<int>('interval_days'),
-    nextExpectedDate: _date(r, 'next_expected_date'), status: RecurringStatus.values.byName(r.read<String>('status')),
-    lastSeenAt: _date(r, 'last_seen_at'), confidence: r.read<double>('confidence'),
+    id: r.read<int>('id'),
+    merchant: r.read<String>('merchant'),
+    amountPaise: r.read<int>('amount'),
+    intervalDays: r.read<int>('interval_days'),
+    nextExpectedDate: _date(r, 'next_expected_date'),
+    status: _enumOrDefault(RecurringStatus.values, r.read<String>('status'), RecurringStatus.detected),
+    lastSeenAt: _date(r, 'last_seen_at'),
+    confidence: r.read<double>('confidence'),
   )).toList();
 
   @override
   Future<void> saveDetectedPatterns(Iterable<RecurringPattern> patterns) async {
     for (final value in patterns) {
+      if (value.merchant.trim().isEmpty ||
+          value.amountPaise <= 0 ||
+          value.intervalDays <= 0 ||
+          value.confidence.isNaN) {
+        continue;
+      }
       final found = await _rows('SELECT id,status FROM recurring_patterns WHERE merchant=? AND amount=?', [_s(value.merchant), _i(value.amountPaise)]);
-      if (found.isNotEmpty && found.single.read<String>('status') != 'detected') continue;
+      if (found.isNotEmpty && found.first.read<String>('status') != 'detected') continue;
       final args = [_s(value.merchant), _i(value.amountPaise), _i(value.intervalDays), _time(value.nextExpectedDate), _s(value.status.name), _time(value.lastSeenAt), _d(value.confidence)];
       if (found.isEmpty) {
         await _db.customInsert('INSERT INTO recurring_patterns (merchant,amount,interval_days,next_expected_date,status,last_seen_at,confidence) VALUES (?,?,?,?,?,?,?)', variables: args);
       } else {
-        await _db.customUpdate('UPDATE recurring_patterns SET merchant=?,amount=?,interval_days=?,next_expected_date=?,status=?,last_seen_at=?,confidence=? WHERE id=?', variables: [...args, _i(found.single.read<int>('id'))]);
+        await _db.customUpdate('UPDATE recurring_patterns SET merchant=?,amount=?,interval_days=?,next_expected_date=?,status=?,last_seen_at=?,confidence=? WHERE id=?', variables: [...args, _i(found.first.read<int>('id'))]);
       }
     }
   }
@@ -120,16 +154,37 @@ class DriftInsightsRepository implements InsightsRepository {
   }
 
   @override
-  Future<int> saveSavingsGoal(SavingsGoal value) => value.id == null
-      ? _db.customInsert('INSERT INTO savings_goals (name,target_amount,saved_amount,target_date,created_at) VALUES (?,?,?,?,?)', variables: [_s(value.name), _i(value.targetAmountPaise), _i(value.savedAmountPaise), _time(value.targetDate), _time(value.createdAt)])
-      : _db.customUpdate('UPDATE savings_goals SET name=?,target_amount=?,saved_amount=?,target_date=?,created_at=? WHERE id=?', variables: [_s(value.name), _i(value.targetAmountPaise), _i(value.savedAmountPaise), _time(value.targetDate), _time(value.createdAt), _i(value.id!)]);
+  Future<int> saveSavingsGoal(SavingsGoal value) async {
+    final name = value.name.trim();
+    if (name.isEmpty || name.length > 100) {
+      throw ArgumentError.value(value.name, 'name', 'Goal name must be 1-100 characters');
+    }
+    if (value.targetAmountPaise <= 0 || value.targetAmountPaise > 100000000000) {
+      throw ArgumentError.value(value.targetAmountPaise, 'targetAmountPaise', 'Target must be positive');
+    }
+    if (value.savedAmountPaise < 0 || value.savedAmountPaise > 100000000000) {
+      throw ArgumentError.value(value.savedAmountPaise, 'savedAmountPaise', 'Saved amount cannot be negative');
+    }
+    return value.id == null
+        ? _db.customInsert('INSERT INTO savings_goals (name,target_amount,saved_amount,target_date,created_at) VALUES (?,?,?,?,?)', variables: [_s(name), _i(value.targetAmountPaise), _i(value.savedAmountPaise), _time(value.targetDate), _time(value.createdAt)])
+        : _db.customUpdate('UPDATE savings_goals SET name=?,target_amount=?,saved_amount=?,target_date=?,created_at=? WHERE id=?', variables: [_s(name), _i(value.targetAmountPaise), _i(value.savedAmountPaise), _time(value.targetDate), _time(value.createdAt), _i(value.id!)]);
+  }
 
   @override
-  Future<void> addMoneyToGoal(int id, int amountPaise) => _db.customUpdate('UPDATE savings_goals SET saved_amount=saved_amount+? WHERE id=?', variables: [_i(amountPaise), _i(id)]);
+  Future<void> addMoneyToGoal(int id, int amountPaise) async {
+    if (amountPaise <= 0 || amountPaise > 100000000000) {
+      throw ArgumentError.value(amountPaise, 'amountPaise', 'Contribution must be positive');
+    }
+    await _db.customUpdate('UPDATE savings_goals SET saved_amount=saved_amount+? WHERE id=?', variables: [_i(amountPaise), _i(id)]);
+  }
 
   @override
   Future<List<UnusualFlag>> getUnusualFlags({UnusualStatus status = UnusualStatus.open}) async => (await _rows('SELECT * FROM unusual_flags WHERE status=?', [_s(status.name)])).map((r) => UnusualFlag(
-    id: r.read<int>('id'), txnId: r.read<int>('txn_id'), reason: r.read<String>('reason'), status: UnusualStatus.values.byName(r.read<String>('status')), createdAt: _date(r, 'created_at'),
+    id: r.read<int>('id'),
+    txnId: r.read<int>('txn_id'),
+    reason: r.read<String>('reason'),
+    status: _enumOrDefault(UnusualStatus.values, r.read<String>('status'), UnusualStatus.open),
+    createdAt: _date(r, 'created_at'),
   )).toList();
 
   @override
@@ -140,10 +195,31 @@ class DriftInsightsRepository implements InsightsRepository {
   @override
   Future<List<GeneratedInsight>> getGeneratedInsights({bool unreadOnly = false}) async => (await _rows('SELECT * FROM insights${unreadOnly ? ' WHERE is_read=0' : ''} ORDER BY generated_at DESC')).map((r) => GeneratedInsight(
     id: r.read<int>('id'),
-    type: r.read<String>('type'), message: r.read<String>('message'), generatedAt: _date(r, 'generated_at'),
-    relatedTransactionIds: (jsonDecode(r.read<String>('related_txn_ids')) as List).whereType<num>().map((n) => n.toInt()).toList(),
+    type: r.read<String>('type'),
+    message: r.read<String>('message'),
+    generatedAt: _date(r, 'generated_at'),
+    relatedTransactionIds: _decodeIntList(r.read<String>('related_txn_ids')),
     isRead: r.data['is_read'] == 1 || r.data['is_read'] == true,
   )).toList();
+
+  List<int> _decodeIntList(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded.whereType<num>().map((n) => n.toInt()).toList();
+      }
+    } catch (_) {
+      // Malformed legacy insight payload falls back to an empty transaction list.
+    }
+    return const [];
+  }
+
+  T _enumOrDefault<T extends Enum>(List<T> values, String name, T fallback) {
+    for (final value in values) {
+      if (value.name == name) return value;
+    }
+    return fallback;
+  }
 
   @override
   Future<void> saveGeneratedInsights(Iterable<GeneratedInsight> values) async { for (final value in values) { if ((await _rows('SELECT id FROM insights WHERE type=? AND message=?', [_s(value.type), _s(value.message)])).isEmpty) await _db.customInsert('INSERT INTO insights (type,message,generated_at,related_txn_ids,is_read) VALUES (?,?,?,?,0)', variables: [_s(value.type), _s(value.message), _time(value.generatedAt), _s(value.relatedTransactionIdsJson)]); } }
@@ -351,9 +427,14 @@ class DriftInsightsRepository implements InsightsRepository {
       }
     }
 
+    if (from != null && to != null && from.isAfter(to)) {
+      return const [];
+    }
     var list = await confirmedTransactions(from: from, to: to);
     if (query != null && query.trim().isNotEmpty) {
-      final q = query.toLowerCase().trim();
+      final trimmed = query.trim();
+      final q = (trimmed.length > 200 ? trimmed.substring(0, 200) : trimmed)
+          .toLowerCase();
       list = list.where((t) =>
         t.merchant.toLowerCase().contains(q) ||
         t.category.toLowerCase().contains(q) ||

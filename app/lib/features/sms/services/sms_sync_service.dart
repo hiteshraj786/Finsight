@@ -80,6 +80,8 @@ class SmsSyncService with WidgetsBindingObserver {
     }
   }
 
+  Future<void> ensureListening() => _ensureListening();
+
   Future<void> _ensureListening() async {
     if (_listening || !await _hasPermission) return;
     try {
@@ -89,13 +91,13 @@ class SmsSyncService with WidgetsBindingObserver {
       );
       _listening = true;
     } catch (error) {
-      debugPrint('Could not listen for incoming SMS: $error');
+      debugPrint('Could not listen for incoming SMS (${error.runtimeType})');
     }
   }
 
   void _onIncomingSms(SmsMessage message) {
     if (!_started) return;
-    debugPrint('FinSight received live SMS from ${message.address}');
+    debugPrint('FinSight received live SMS');
     unawaited(_handleLiveSms(SmsReader.fromTelephony(message)));
   }
 
@@ -118,9 +120,9 @@ class SmsSyncService with WidgetsBindingObserver {
       'foreground=$isForeground',
     );
     if (isForeground) {
-      popups.enqueue(tx!);
+      popups.enqueue(tx);
     } else {
-      await PaymentPopup.show(tx!.id!, repository);
+      await PaymentPopup.show(tx.id!, repository, transaction: tx);
     }
   }
 
@@ -130,17 +132,29 @@ class SmsSyncService with WidgetsBindingObserver {
         final messages = await reader.fetchInboxMessages(sinceMillis: since);
         if (messages.isEmpty) return;
         final scan = await compute(_processInBackground, messages);
-        final newlyInserted = <ParsedTransaction>[];
+        final toInsert = <ParsedTransaction>[];
+        final keysToLookup = <String>[];
         for (final tx in scan.transactions) {
           final key = TransactionRepository.computeDedupeKey(tx);
           if (await repository.findByDedupeKey(key) != null) continue;
-          await repository.insertNewFromScan([tx]);
-          final stored = await repository.findByDedupeKey(key);
-          if (stored != null) newlyInserted.add(stored);
+          toInsert.add(tx);
+          keysToLookup.add(key);
+        }
+        final newlyInserted = <ParsedTransaction>[];
+        if (toInsert.isNotEmpty) {
+          await repository.insertNewFromScan(toInsert);
+          for (final key in keysToLookup) {
+            final stored = await repository.findByDedupeKey(key);
+            if (stored != null) newlyInserted.add(stored);
+          }
         }
         await _advanceLastChecked(messages);
-        if (since != null && newlyInserted.length <= _maxCatchUpPopups) {
-          for (final tx in newlyInserted) {
+        final cutoff = DateTime.now().subtract(const Duration(hours: 24));
+        final recentNew = newlyInserted
+            .where((tx) => tx.date.isAfter(cutoff))
+            .toList();
+        if (since != null && recentNew.length <= _maxCatchUpPopups) {
+          for (final tx in recentNew) {
             popups.enqueue(tx);
           }
         }
@@ -151,6 +165,7 @@ class SmsSyncService with WidgetsBindingObserver {
     unawaited(_serialized(() async {
       try {
         final messages = await reader.fetchInboxMessages();
+        await _ensureListening();
         final scan = await compute(_processInBackground, messages);
         final existingKeys = <String>{};
         for (final tx in scan.transactions) {
@@ -161,8 +176,12 @@ class SmsSyncService with WidgetsBindingObserver {
         }
         final insert = await repository.insertNewFromScan(scan.transactions);
         await _advanceLastChecked(messages);
-        if (scan.transactions.length <= _maxCatchUpPopups) {
-          for (final tx in scan.transactions) {
+        final cutoff = DateTime.now().subtract(const Duration(hours: 24));
+        final recentCandidates = scan.transactions
+            .where((tx) => tx.date.isAfter(cutoff))
+            .toList();
+        if (recentCandidates.length <= _maxCatchUpPopups) {
+          for (final tx in recentCandidates) {
             final key = TransactionRepository.computeDedupeKey(tx);
             if (existingKeys.contains(key)) continue;
             final stored = await repository.findByDedupeKey(key);
@@ -190,7 +209,7 @@ class SmsSyncService with WidgetsBindingObserver {
 
   Future<void> _serialized(Future<void> Function() task) {
     final next = _queue.then((_) => task()).catchError((error) {
-      debugPrint('SMS sync failed: $error');
+      debugPrint('SMS sync failed (${error.runtimeType})');
     });
     _queue = next;
     return next;

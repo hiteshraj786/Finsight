@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/services/finance_data_service.dart';
 import '../../../core/services/pin_service.dart';
 
 class SetupPinScreen extends StatefulWidget {
@@ -42,28 +43,35 @@ class _SetupPinScreenState extends State<SetupPinScreen> {
           if (_currentPin == _firstPin) {
             final saved = await PinService.setPin(_firstPin);
             if (!saved || !mounted) return;
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    widget.isChangingPin
-                        ? 'Security PIN changed successfully!'
-                        : 'Security PIN set successfully!',
-                  ),
-                  backgroundColor: AppColors.success,
-                  duration: Duration(seconds: 2),
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  widget.isChangingPin
+                      ? 'Security PIN changed successfully!'
+                      : 'Security PIN set successfully!',
                 ),
-              );
-            }
-            Future.delayed(const Duration(milliseconds: 300), () {
-              if (mounted) {
-                if (widget.isChangingPin) {
+                backgroundColor: AppColors.success,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+            if (widget.isChangingPin) {
+              Future.delayed(const Duration(milliseconds: 300), () {
+                if (mounted) {
                   Navigator.of(context).pop(true);
-                } else {
-                  Navigator.of(context).pushNamed(AppRoutes.addAccount);
                 }
+              });
+            } else {
+              final accounts = await FinanceDataService.loadAccounts();
+              await Future<void>.delayed(const Duration(milliseconds: 300));
+              if (!mounted) return;
+              if (accounts.isNotEmpty) {
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+              } else {
+                Navigator.of(context).pushNamed(AppRoutes.addAccount);
               }
-            });
+            }
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

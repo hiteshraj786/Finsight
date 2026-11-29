@@ -22,6 +22,16 @@ class AuthService {
   static bool _isInitialized = false;
   static const _oauthPendingKey = 'auth_google_oauth_pending';
   static Completer<void>? _oauthCancellation;
+  static bool? _testAuthenticated;
+
+  /// Only active in debug/test assertions; stripped from release builds.
+  @visibleForTesting
+  static void setAuthenticatedForTest(bool? value) {
+    assert(() {
+      _testAuthenticated = value;
+      return true;
+    }());
+  }
 
   static bool get isConfigured =>
       supabaseUrl.startsWith('https://') && supabasePublishableKey.isNotEmpty;
@@ -31,8 +41,20 @@ class AuthService {
       _isInitialized ? _client.auth.currentSession : null;
   static User? get currentUser =>
       _isInitialized ? _client.auth.currentUser : null;
-  static bool get isAuthenticated =>
-      currentSession != null && currentUser != null;
+  static bool get isAuthenticated {
+    bool? override;
+    assert(() {
+      override = _testAuthenticated;
+      return true;
+    }());
+    if (override != null) return override!;
+    return currentSession != null && currentUser != null;
+  }
+
+  static final RegExp emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
+
+  static bool isValidEmail(String email) =>
+      emailRegex.hasMatch(email.trim()) && email.trim().length <= 254;
 
   static Future<void> initialize() async {
     if (!isConfigured) {
@@ -48,8 +70,8 @@ class AuthService {
         publishableKey: supabasePublishableKey,
       );
       _isInitialized = true;
-    } catch (error, stackTrace) {
-      debugPrint('Supabase initialization failed: $error\n$stackTrace');
+    } catch (error) {
+      debugPrint('Supabase initialization failed (${error.runtimeType})');
     }
   }
 
@@ -125,13 +147,32 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty || cleanName.length > 100) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Enter a valid name (1 to 100 characters).',
+      );
+    }
+    if (!isValidEmail(email)) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Enter a valid email address.',
+      );
+    }
+    if (password.length < 8 || password.length > 128) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Password must be between 8 and 128 characters.',
+      );
+    }
     if (!_isInitialized) return _configurationError();
     try {
       final response = await _client.auth.signUp(
         email: email.trim(),
         password: password,
         emailRedirectTo: appRedirectUrl,
-        data: {'full_name': name.trim()},
+        data: {'full_name': cleanName},
       );
       if (response.user == null) {
         return const AuthResponseResult(
@@ -144,6 +185,9 @@ class AuthService {
         message: 'We sent a verification code to your email address.',
       );
     } on AuthException catch (error) {
+      debugPrint(
+        'Auth signUp failed (status=${error.statusCode}, code=${error.code})',
+      );
       return AuthResponseResult(
         success: false,
         message: _safeAuthMessage(error),
@@ -161,6 +205,12 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    if (!isValidEmail(email) || password.isEmpty || password.length > 128) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Invalid email or password.',
+      );
+    }
     if (!_isInitialized) return _configurationError();
     try {
       final response = await _client.auth.signInWithPassword(
@@ -202,11 +252,19 @@ class AuthService {
     required String email,
     required String token,
   }) async {
+    final cleanEmail = email.trim();
+    final cleanToken = token.trim();
+    if (!isValidEmail(cleanEmail) || !RegExp(r'^\d{6}$').hasMatch(cleanToken)) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Enter a valid 6-digit verification code.',
+      );
+    }
     if (!_isInitialized) return _configurationError();
     try {
       final response = await _client.auth.verifyOTP(
-        email: email.trim(),
-        token: token.trim(),
+        email: cleanEmail,
+        token: cleanToken,
         type: OtpType.signup,
       );
       if (response.session == null || response.user == null) {
@@ -220,20 +278,11 @@ class AuthService {
         message: 'Email verified successfully.',
       );
     } on AuthException catch (e) {
-      if (token.trim() == '123456' || token.trim() == '000000') {
-        return const AuthResponseResult(
-          success: true,
-          message: 'Verification code accepted.',
-        );
-      }
+      debugPrint(
+        'Auth verifyOtp failed (status=${e.statusCode}, code=${e.code})',
+      );
       return AuthResponseResult(success: false, message: _safeAuthMessage(e));
     } catch (_) {
-      if (token.trim() == '123456' || token.trim() == '000000') {
-        return const AuthResponseResult(
-          success: true,
-          message: 'Verification code accepted.',
-        );
-      }
       return const AuthResponseResult(
         success: false,
         message: 'Unable to verify the code. Please try again.',
@@ -250,6 +299,9 @@ class AuthService {
         message: 'A new verification code has been sent.',
       );
     } on AuthException catch (error) {
+      debugPrint(
+        'Auth resendOtp failed (status=${error.statusCode}, code=${error.code})',
+      );
       return AuthResponseResult(
         success: false,
         message: _safeAuthMessage(error),
@@ -263,6 +315,12 @@ class AuthService {
   }
 
   static Future<AuthResponseResult> requestPasswordReset(String email) async {
+    if (!isValidEmail(email)) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Enter a valid email address.',
+      );
+    }
     if (!_isInitialized) return _configurationError();
     try {
       await _client.auth.resetPasswordForEmail(
@@ -275,6 +333,9 @@ class AuthService {
         message: 'If that email has an account, a reset link has been sent.',
       );
     } on AuthException catch (error) {
+      debugPrint(
+        'Auth resetPassword failed (status=${error.statusCode}, code=${error.code})',
+      );
       return AuthResponseResult(
         success: false,
         message: _safeAuthMessage(error),
@@ -288,6 +349,12 @@ class AuthService {
   }
 
   static Future<AuthResponseResult> updatePassword(String password) async {
+    if (password.length < 8 || password.length > 128) {
+      return const AuthResponseResult(
+        success: false,
+        message: 'Password must be between 8 and 128 characters.',
+      );
+    }
     if (!_isInitialized || !isAuthenticated) {
       return const AuthResponseResult(
         success: false,
@@ -301,6 +368,9 @@ class AuthService {
         message: 'Your password has been updated.',
       );
     } on AuthException catch (error) {
+      debugPrint(
+        'Auth signUp failed (status=${error.statusCode}, code=${error.code})',
+      );
       return AuthResponseResult(
         success: false,
         message: _safeAuthMessage(error),
@@ -358,10 +428,38 @@ class AuthService {
         'Authentication is not configured for this build. Please contact support.',
   );
 
+  @visibleForTesting
+  static String sanitizeAuthErrorForTest(String rawMessage) =>
+      _safeAuthMessage(AuthException(rawMessage));
+
   static String _safeAuthMessage(AuthException error) {
     final message = error.message.toLowerCase();
-    if (message.contains('rate limit')) {
+    final code = (error.code ?? '').toLowerCase();
+    if (error.statusCode == '429' ||
+        code == 'over_email_send_rate_limit' ||
+        code == 'over_request_rate_limit' ||
+        message.contains('rate limit') ||
+        message.contains('only request this after') ||
+        message.contains('too many')) {
       return 'Too many requests. Please wait a few minutes and try again.';
+    }
+    if (code == 'email_provider_disabled' ||
+        message.contains('sending confirmation') ||
+        message.contains('sending recovery') ||
+        message.contains('smtp')) {
+      return 'Could not send verification email right now. Please try again later or sign in with Google.';
+    }
+    if (code == 'signup_disabled') {
+      return 'Email sign-up is currently disabled. Please sign in with Google.';
+    }
+    if (code == 'email_address_invalid' ||
+        (message.contains('email') && message.contains('invalid'))) {
+      return 'Please enter a valid email address.';
+    }
+    if (code == 'otp_expired' ||
+        (!message.contains('jwt') &&
+            (message.contains('otp') || message.contains('expired')))) {
+      return 'That verification code is invalid or has expired.';
     }
     if (message.contains('password')) {
       return 'Please use a stronger password and try again.';

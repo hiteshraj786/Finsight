@@ -3,11 +3,11 @@ import '../models/parsed_transaction.dart';
 class TransactionDeduplicator {
   static const timestampWindow = Duration(minutes: 10);
   final Set<String> _seenReferences = {};
-  final List<ParsedTransaction> _seenTransactions = [];
+  final Map<String, List<ParsedTransaction>> _seenBuckets = {};
 
   void reset() {
     _seenReferences.clear();
-    _seenTransactions.clear();
+    _seenBuckets.clear();
   }
 
   bool isDuplicate(ParsedTransaction tx) {
@@ -19,24 +19,28 @@ class TransactionDeduplicator {
       }
     }
 
-    // 2. Same amount/type/account/party within a short delivery window.
-    final duplicate = _seenTransactions.any(
-      (other) =>
-          other.amountPaise == tx.amountPaise &&
-          other.type == tx.type &&
-          (other.accountLast4 ?? '').trim() == (tx.accountLast4 ?? '').trim() &&
-          other.party.trim().toLowerCase() == tx.party.trim().toLowerCase() &&
-          other.date.difference(tx.date).abs() <= timestampWindow,
-    );
-    if (duplicate) {
-      return true;
+    // 2. Same amount/type/account/party within a short delivery window (O(1) bucketed).
+    final bucketKey = '${tx.amountPaise}:${tx.type.name}';
+    final bucket = _seenBuckets[bucketKey];
+    if (bucket != null) {
+      final account = (tx.accountLast4 ?? '').trim();
+      final party = tx.party.trim().toLowerCase();
+      final duplicate = bucket.any(
+        (other) =>
+            (other.accountLast4 ?? '').trim() == account &&
+            other.party.trim().toLowerCase() == party &&
+            other.date.difference(tx.date).abs() <= timestampWindow,
+      );
+      if (duplicate) {
+        return true;
+      }
     }
 
     // Record as seen
     if (tx.reference != null && tx.reference!.trim().isNotEmpty) {
       _seenReferences.add(tx.reference!.trim().toLowerCase());
     }
-    _seenTransactions.add(tx);
+    (_seenBuckets[bucketKey] ??= []).add(tx);
 
     return false;
   }
