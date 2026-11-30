@@ -450,6 +450,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             side: BorderSide(
               color: active == 0 ? s.borderLight : s.primary,
             ),
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+            ),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
         const SizedBox(width: 8),

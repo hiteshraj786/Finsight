@@ -7,6 +7,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'splitwise_contracts.dart';
 
 enum _SettlementAmountChoice { fullBalance, customAmount }
@@ -49,7 +50,7 @@ class _SettleUpBalanceScreenState extends State<SettleUpBalanceScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? DefaultSettlementController();
+    _controller = widget.controller ?? Phase3RepositoryProvider.settlement;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     _upiController = TextEditingController();
     _upiController.addListener(() => setState(() {}));
@@ -99,64 +100,13 @@ class _SettleUpBalanceScreenState extends State<SettleUpBalanceScreen> {
   }
 
   Future<void> _editCustomAmount(SettlementContext ctx) async {
-    final p3 = context.p3;
-    final ctrl = TextEditingController(
-      text: '${_customAmountPaise ~/ 100}',
-    );
     final updated = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            p3.pagePadding,
-            20,
-            p3.pagePadding,
-            MediaQuery.viewInsetsOf(sheetCtx).bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                Phase3Strings.t('Custom settlement amount'),
-                style: TextStyle(
-                  color: p3.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: ctrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: Phase3Strings.t('Amount (₹)'),
-                  prefixText: '₹ ',
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () {
-                  final val = ((double.tryParse(ctrl.text.trim()) ?? 0) * 100)
-                      .round();
-                  Navigator.of(sheetCtx).pop(val);
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: Size.fromHeight(p3.minTouchTarget),
-                ),
-                child: Text(Phase3Strings.t('Apply Amount')),
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _CustomSettlementAmountSheet(
+        initialText: '${_customAmountPaise ~/ 100}',
       ),
     );
-    ctrl.dispose();
     if (updated != null && updated > 0 && mounted) {
       setState(() {
         _amountChoice = _SettlementAmountChoice.customAmount;
@@ -260,6 +210,9 @@ class _SettleUpBalanceScreenState extends State<SettleUpBalanceScreen> {
             icon: const Icon(Icons.check_circle_outline_rounded),
             label: Text(
               '${Phase3Strings.t('Confirm UPI Payment')} (${MoneyFormatter.format(amount)})',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
             style: FilledButton.styleFrom(
               minimumSize: Size.fromHeight(p3.minTouchTarget),
@@ -273,7 +226,12 @@ class _SettleUpBalanceScreenState extends State<SettleUpBalanceScreen> {
             style: OutlinedButton.styleFrom(
               minimumSize: Size.fromHeight(p3.minTouchTarget),
             ),
-            child: Text(Phase3Strings.t('Payment Not Completed')),
+            child: Text(
+              Phase3Strings.t('Payment Not Completed'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       );
@@ -546,6 +504,90 @@ class _SettleUpBalanceScreenState extends State<SettleUpBalanceScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CustomSettlementAmountSheet extends StatefulWidget {
+  final String initialText;
+
+  const _CustomSettlementAmountSheet({required this.initialText});
+
+  @override
+  State<_CustomSettlementAmountSheet> createState() =>
+      _CustomSettlementAmountSheetState();
+}
+
+class _CustomSettlementAmountSheetState
+    extends State<_CustomSettlementAmountSheet> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('Custom settlement amount'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ctrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                ],
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Amount (₹)'),
+                  prefixText: '₹ ',
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  final val =
+                      ((double.tryParse(_ctrl.text.trim()) ?? 0) * 100).round();
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).pop(val);
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Apply Amount')),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

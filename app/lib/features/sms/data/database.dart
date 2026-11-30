@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -69,15 +69,17 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA busy_timeout = 5000');
       await customStatement('PRAGMA journal_mode = WAL');
       // Databases created by older builds can already be at the current
-      // schemaVersion without the Phase 2 tables (onUpgrade never ran for
+      // schemaVersion without the Phase 2/3 tables (onUpgrade never ran for
       // them). The statements are idempotent, so ensure they exist on every
       // open before indexing them.
       await _createPhase2Tables();
+      await _createPhase3Tables();
       await _createIndexes();
     },
     onCreate: (m) async {
       await m.createAll();
       await _createPhase2Tables();
+      await _createPhase3Tables();
       await _createIndexes();
       await seedBuiltInCategories();
     },
@@ -100,6 +102,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 5) {
         await seedBuiltInCategories();
+      }
+      if (from < 6) {
+        await _createPhase3Tables();
       }
     },
   );
@@ -156,6 +161,78 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Future<void> _createPhase3Tables() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS scheduled_outflows (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      amount_paise INTEGER NOT NULL,
+      due_date INTEGER NOT NULL,
+      billing_day INTEGER NOT NULL,
+      frequency TEXT NOT NULL,
+      payment_mode TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'scheduled',
+      reminder_enabled INTEGER NOT NULL DEFAULT 1,
+      reminder_days_before INTEGER NOT NULL DEFAULT 2,
+      auto_match_sms INTEGER NOT NULL DEFAULT 0,
+      is_splitwise_origin INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL)''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS wishlist_items (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      price_paise INTEGER NOT NULL,
+      priority TEXT NOT NULL DEFAULT 'medium',
+      target_date INTEGER NOT NULL,
+      alert_when_affordable INTEGER NOT NULL DEFAULT 1,
+      is_purchased INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL)''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS splitwise_groups (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      member_count INTEGER NOT NULL DEFAULT 2,
+      next_due_date INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL)''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS splitwise_friends (
+      id TEXT PRIMARY KEY,
+      group_id TEXT,
+      name TEXT NOT NULL,
+      subtitle TEXT NOT NULL DEFAULT '',
+      net_balance_paise INTEGER NOT NULL DEFAULT 0,
+      upi_id TEXT,
+      can_nudge INTEGER NOT NULL DEFAULT 1,
+      last_nudged_at INTEGER,
+      updated_at INTEGER NOT NULL)''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS splitwise_expenses (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Shared Expense',
+      paid_by_id TEXT NOT NULL,
+      paid_by_name TEXT NOT NULL,
+      total_paise INTEGER NOT NULL,
+      your_share_paise INTEGER NOT NULL,
+      occurred_at INTEGER NOT NULL,
+      linked_sms_id TEXT,
+      match_badge TEXT,
+      member_shares_json TEXT NOT NULL DEFAULT '[]',
+      created_at INTEGER NOT NULL)''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS splitwise_settlements (
+      id TEXT PRIMARY KEY,
+      counterparty_id TEXT NOT NULL,
+      counterparty_name TEXT NOT NULL,
+      amount_paise INTEGER NOT NULL,
+      method TEXT NOT NULL,
+      upi_id TEXT,
+      linked_sms_id TEXT,
+      settled_at INTEGER NOT NULL)''',
+    );
+  }
+
   Future<void> _createIndexes() async {
     const statements = [
       'CREATE INDEX IF NOT EXISTS idx_transactions_status_date ON transactions(status, date DESC)',
@@ -168,6 +245,11 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_recurring_merchant_amount ON recurring_patterns(merchant, amount)',
       'CREATE INDEX IF NOT EXISTS idx_insights_type_message ON insights(type, message)',
       'CREATE INDEX IF NOT EXISTS idx_insights_read_date ON insights(is_read, generated_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_scheduled_outflows_due ON scheduled_outflows(status, due_date)',
+      'CREATE INDEX IF NOT EXISTS idx_wishlist_purchased_target ON wishlist_items(is_purchased, target_date)',
+      'CREATE INDEX IF NOT EXISTS idx_splitwise_expenses_group_date ON splitwise_expenses(group_id, occurred_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_splitwise_expenses_linked_sms ON splitwise_expenses(linked_sms_id)',
+      'CREATE INDEX IF NOT EXISTS idx_splitwise_friends_group ON splitwise_friends(group_id)',
     ];
     for (final sql in statements) {
       await customStatement(sql);

@@ -5,6 +5,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'forecast_contracts.dart';
 
 /// Form for creating or editing a scheduled outflow (`AO-1..6`).
@@ -48,7 +49,7 @@ class _AddScheduledOutflowScreenState extends State<AddScheduledOutflowScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultForecastRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.forecast;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     final initial = widget.initialOutflow;
 
@@ -127,8 +128,9 @@ class _AddScheduledOutflowScreenState extends State<AddScheduledOutflowScreen> {
     final p3 = context.p3;
     final chosen = await showModalBottomSheet<int>(
       context: context,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: EdgeInsets.all(p3.pagePadding),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -143,30 +145,33 @@ class _AddScheduledOutflowScreenState extends State<AddScheduledOutflowScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Flexible(
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  itemCount: 28,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 7,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                  ),
-                  itemBuilder: (_, idx) {
-                    final day = idx + 1;
-                    final selected = day == _billingDay;
-                    return InkWell(
-                      onTap: () => Navigator.of(sheetContext).pop(day),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected ? p3.brandFg : p3.surfaceMuted,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: selected ? p3.brandFg : p3.borderSubtle,
-                          ),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 28,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                ),
+                itemBuilder: (_, idx) {
+                  final day = idx + 1;
+                  final selected = day == _billingDay;
+                  return InkWell(
+                    onTap: () => Navigator.of(sheetContext).pop(day),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: selected ? p3.brandFg : p3.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected ? p3.brandFg : p3.borderSubtle,
                         ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Text(
                           '$day',
                           style: TextStyle(
@@ -175,9 +180,9 @@ class _AddScheduledOutflowScreenState extends State<AddScheduledOutflowScreen> {
                           ),
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -539,6 +544,9 @@ class _AddScheduledOutflowScreenState extends State<AddScheduledOutflowScreen> {
                 : Phase3Strings.t(
                     _isEditing ? 'Save Changes' : 'Save Scheduled Outflow',
                   ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
         ),
       ),

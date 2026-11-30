@@ -6,6 +6,8 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_native_channel.dart';
+import '../data/phase3_repository_provider.dart';
 import 'backup_restore_contracts.dart';
 
 /// Local encrypted backup, passphrase restore, and CSV export screen (`BR-1..5`).
@@ -39,9 +41,16 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? DefaultBackupRestoreController();
+    _controller = widget.controller ?? Phase3RepositoryProvider.backupRestore;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
+    unawaited(MethodChannelPhase3NativeBridge.instance.setSecureScreen(true));
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    unawaited(MethodChannelPhase3NativeBridge.instance.setSecureScreen(false));
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -170,6 +179,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           _isBusy
               ? Phase3Strings.t('Working...')
               : '${Phase3Strings.exportAction} ${Phase3Strings.t('Encrypted Backup')}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
         ),
         style: FilledButton.styleFrom(
           minimumSize: Size.fromHeight(p3.minTouchTarget),

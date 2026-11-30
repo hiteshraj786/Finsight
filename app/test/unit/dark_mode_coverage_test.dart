@@ -111,6 +111,65 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    test('ThemeData.lerp interpolates Light <-> Dark themes cleanly without inherit mismatch', () {
+      for (final t in <double>[0.0, 0.25, 0.5, 0.75, 1.0]) {
+        final forward = ThemeData.lerp(AppTheme.lightTheme, AppTheme.darkTheme, t);
+        final backward = ThemeData.lerp(AppTheme.darkTheme, AppTheme.lightTheme, t);
+        expect(forward.colorScheme.brightness, isNotNull);
+        expect(backward.colorScheme.brightness, isNotNull);
+      }
+    });
+
+    testWidgets(
+      'live Light <-> Dark animated theme transition on InsightsHomeScreen (More button) throws zero exceptions',
+      (tester) async {
+        AppTheme.themeMode.value = ThemeMode.dark;
+        addTearDown(() => AppTheme.themeMode.value = ThemeMode.light);
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: AppTheme.themeMode,
+            builder: (context, mode, _) => MaterialApp(
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: mode,
+              home: InsightsHomeScreen(
+                insightsRepository: insightsRepo,
+                transactionRepository: txRepo,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Toggle dark -> light mid-animation frames (catches TextStyle.lerp + Ink GlobalKey crash)
+        AppTheme.themeMode.value = ThemeMode.light;
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Expand "More" & toggle light -> dark mid-animation frames
+        await tester.ensureVisible(find.text('More'));
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+
+        AppTheme.themeMode.value = ThemeMode.dark;
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
   });
 
   group('Cross-app Dark Mode rendering', () {

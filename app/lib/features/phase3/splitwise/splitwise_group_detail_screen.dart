@@ -6,6 +6,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'splitwise_contracts.dart';
 
 /// Detailed view of a single Splitwise group (`GD-1..5`).
@@ -43,7 +44,7 @@ class _SplitwiseGroupDetailScreenState
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultSplitwiseRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.splitwise;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     unawaited(_load());
   }
@@ -264,7 +265,12 @@ class _SplitwiseGroupDetailScreenState
     return FilledButton.icon(
       onPressed: () => _onSettlePressed(detail),
       icon: const Icon(Icons.payments_outlined),
-      label: Text(label),
+      label: Text(
+        label,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
       style: FilledButton.styleFrom(
         minimumSize: Size.fromHeight(p3.minTouchTarget),
       ),
@@ -433,13 +439,20 @@ class _SplitwiseGroupDetailScreenState
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                MoneyFormatter.format(expense.yourSharePaise),
-                style: MoneyFormatter.tabular(
-                  TextStyle(
-                    color: p3.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 112),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    MoneyFormatter.format(expense.yourSharePaise),
+                    style: MoneyFormatter.tabular(
+                      TextStyle(
+                        color: p3.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),

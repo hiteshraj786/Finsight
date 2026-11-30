@@ -10,6 +10,7 @@ class LocalDataWiper {
   LocalDataWiper._();
 
   static const _backupKeyName = 'finsight_local_backup_key_v1';
+  static const _splitwiseApiTokenKey = 'finsight_splitwise_api_token_v1';
   static const _ownerUserIdKey = 'finsight_local_owner_user_id';
   static const _secureKeyPrefixes = [
     'finsight_finance_accounts_',
@@ -62,6 +63,12 @@ class LocalDataWiper {
       await db.customStatement('DELETE FROM savings_goals');
       await db.customStatement('DELETE FROM insights');
       await db.customStatement('DELETE FROM unusual_flags');
+      await db.customStatement('DELETE FROM scheduled_outflows');
+      await db.customStatement('DELETE FROM wishlist_items');
+      await db.customStatement('DELETE FROM splitwise_groups');
+      await db.customStatement('DELETE FROM splitwise_friends');
+      await db.customStatement('DELETE FROM splitwise_expenses');
+      await db.customStatement('DELETE FROM splitwise_settlements');
     });
     await db.seedBuiltInCategories();
 
@@ -78,6 +85,7 @@ class LocalDataWiper {
       try {
         const storage = FlutterSecureStorage();
         await storage.delete(key: _backupKeyName);
+        await storage.delete(key: _splitwiseApiTokenKey);
       } catch (_) {
         // Ignore platform channel unavailability in headless test environments.
       }

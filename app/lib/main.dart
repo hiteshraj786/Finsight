@@ -80,7 +80,9 @@ Future<void> onBackgroundPaymentNotification() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
 
-  const bgChannel = MethodChannel('com.finsight.finsight/payment_notifications_bg');
+  const bgChannel = MethodChannel(
+    'com.finsight.finsight/payment_notifications_bg',
+  );
   final db = AppDatabase();
   final repository = TransactionRepository(db: db);
   const parser = PaymentNotificationParser();
@@ -135,7 +137,9 @@ Future<void> onBackgroundPaymentNotification() async {
       }
     }
   } catch (error) {
-    debugPrint('Background notification processing failed (${error.runtimeType})');
+    debugPrint(
+      'Background notification processing failed (${error.runtimeType})',
+    );
   } finally {
     await db.close();
     try {
@@ -146,6 +150,9 @@ Future<void> onBackgroundPaymentNotification() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+    DeviceOrientation.portraitUp,
+  ]);
   await AuthService.initialize();
   await CurrencyService.initialize();
   await LanguageService.initialize();
@@ -168,17 +175,11 @@ class FinSightApp extends StatefulWidget {
 
     switch (routeName) {
       case AppRoutes.splash:
-        return MaterialPageRoute(
-          builder: (_) => const SplashScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const SplashScreen());
       case AppRoutes.onboarding:
-        return MaterialPageRoute(
-          builder: (_) => const OnboardingScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const OnboardingScreen());
       case AppRoutes.signUp:
-        return MaterialPageRoute(
-          builder: (_) => const SignUpScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const SignUpScreen());
       case AppRoutes.login:
         return MaterialPageRoute(builder: (_) => const LoginScreen());
       case AppRoutes.verification:
@@ -189,24 +190,16 @@ class FinSightApp extends StatefulWidget {
           builder: (_) => VerificationScreen(email: email),
         );
       case AppRoutes.signUpSuccess:
-        return MaterialPageRoute(
-          builder: (_) => const SignUpSuccessScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const SignUpSuccessScreen());
       case AppRoutes.forgotPassword:
-        return MaterialPageRoute(
-          builder: (_) => const ForgotPasswordScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const ForgotPasswordScreen());
       case AppRoutes.emailSent:
         final email = settings.arguments is String
             ? settings.arguments as String
             : null;
-        return MaterialPageRoute(
-          builder: (_) => EmailSentScreen(email: email),
-        );
+        return MaterialPageRoute(builder: (_) => EmailSentScreen(email: email));
       case AppRoutes.resetPassword:
-        return MaterialPageRoute(
-          builder: (_) => const ResetPasswordScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const ResetPasswordScreen());
       case AppRoutes.setupAccount:
         return MaterialPageRoute(
           builder: (_) => const AuthGuard(
@@ -224,17 +217,13 @@ class FinSightApp extends StatefulWidget {
         );
       case AppRoutes.unlockPin:
         return MaterialPageRoute(
-          builder: (_) => const AuthGuard(
-            requireUnlock: false,
-            child: EnterPinScreen(),
-          ),
+          builder: (_) =>
+              const AuthGuard(requireUnlock: false, child: EnterPinScreen()),
         );
       case AppRoutes.addAccount:
         return MaterialPageRoute(
-          builder: (_) => const AuthGuard(
-            requireUnlock: false,
-            child: AddAccountScreen(),
-          ),
+          builder: (_) =>
+              const AuthGuard(requireUnlock: false, child: AddAccountScreen()),
         );
       case AppRoutes.home:
         return MaterialPageRoute(
@@ -256,28 +245,23 @@ class FinSightApp extends StatefulWidget {
         );
       case AppRoutes.insightsCategory:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: CategoryAnalyticsScreen()),
+          builder: (_) => const AuthGuard(child: CategoryAnalyticsScreen()),
         );
       case AppRoutes.insightsRecurring:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: RecurringPaymentsScreen()),
+          builder: (_) => const AuthGuard(child: RecurringPaymentsScreen()),
         );
       case AppRoutes.insightsUnusual:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: UnusualTransactionsScreen()),
+          builder: (_) => const AuthGuard(child: UnusualTransactionsScreen()),
         );
       case AppRoutes.insightsMerchants:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: TopMerchantsScreen()),
+          builder: (_) => const AuthGuard(child: TopMerchantsScreen()),
         );
       case AppRoutes.insightsGoals:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: SavingsGoalsScreen()),
+          builder: (_) => const AuthGuard(child: SavingsGoalsScreen()),
         );
       case AppRoutes.insightsCashflow:
         return MaterialPageRoute(
@@ -285,8 +269,7 @@ class FinSightApp extends StatefulWidget {
         );
       case AppRoutes.insightsSearch:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: TransactionSearchScreen()),
+          builder: (_) => const AuthGuard(child: TransactionSearchScreen()),
         );
       case AppRoutes.alerts:
         return MaterialPageRoute(
@@ -324,9 +307,8 @@ class FinSightApp extends StatefulWidget {
           );
         }
         return MaterialPageRoute(
-          builder: (_) => AuthGuard(
-            child: AccountDetailScreen(accountId: accountId),
-          ),
+          builder: (_) =>
+              AuthGuard(child: AccountDetailScreen(accountId: accountId)),
         );
       case AppRoutes.settings:
         return MaterialPageRoute(
@@ -349,21 +331,16 @@ class FinSightApp extends StatefulWidget {
         };
         return MaterialPageRoute(
           builder: (_) => AuthGuard(
-            child: PreferencePickerScreen(
-              kind: kind,
-              preferences: preferences,
-            ),
+            child: PreferencePickerScreen(kind: kind, preferences: preferences),
           ),
         );
       case AppRoutes.categories:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: ManageCategoriesScreen()),
+          builder: (_) => const AuthGuard(child: ManageCategoriesScreen()),
         );
       case AppRoutes.paymentPopups:
         return MaterialPageRoute(
-          builder: (_) =>
-              const AuthGuard(child: PaymentPopupSettingsScreen()),
+          builder: (_) => const AuthGuard(child: PaymentPopupSettingsScreen()),
         );
       case AppRoutes.notifications:
         return MaterialPageRoute(
@@ -390,8 +367,9 @@ class FinSightApp extends StatefulWidget {
           builder: (_) => const AuthGuard(child: HelpScreen()),
         );
       case AppRoutes.phase3Forecast:
-        final initialOutflowId =
-            routeArgs is String && routeArgs.isNotEmpty ? routeArgs : null;
+        final initialOutflowId = routeArgs is String && routeArgs.isNotEmpty
+            ? routeArgs
+            : null;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
           builder: (_) => AuthGuard(
@@ -399,8 +377,7 @@ class FinSightApp extends StatefulWidget {
           ),
         );
       case AppRoutes.phase3AddOutflow:
-        final initialOutflow =
-            routeArgs is ScheduledOutflow ? routeArgs : null;
+        final initialOutflow = routeArgs is ScheduledOutflow ? routeArgs : null;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
           builder: (_) => AuthGuard(
@@ -408,13 +385,13 @@ class FinSightApp extends StatefulWidget {
           ),
         );
       case AppRoutes.phase3Affordability:
-        final itemId =
-            routeArgs is String && routeArgs.isNotEmpty ? routeArgs : null;
+        final itemId = routeArgs is String && routeArgs.isNotEmpty
+            ? routeArgs
+            : null;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
-          builder: (_) => AuthGuard(
-            child: AffordabilityCheckScreen(initialItemId: itemId),
-          ),
+          builder: (_) =>
+              AuthGuard(child: AffordabilityCheckScreen(initialItemId: itemId)),
         );
       case AppRoutes.phase3Wishlist:
         return MaterialPageRoute(
@@ -425,17 +402,15 @@ class FinSightApp extends StatefulWidget {
         final initialItem = routeArgs is WishlistItem ? routeArgs : null;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
-          builder: (_) => AuthGuard(
-            child: AddWishlistItemScreen(initialItem: initialItem),
-          ),
+          builder: (_) =>
+              AuthGuard(child: AddWishlistItemScreen(initialItem: initialItem)),
         );
       case AppRoutes.phase3Splitwise:
         final initialTab = routeArgs is int ? routeArgs : 0;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
-          builder: (_) => AuthGuard(
-            child: SplitwiseHubScreen(initialTab: initialTab),
-          ),
+          builder: (_) =>
+              AuthGuard(child: SplitwiseHubScreen(initialTab: initialTab)),
         );
       case AppRoutes.phase3SplitwiseConnect:
         return MaterialPageRoute(
@@ -453,21 +428,20 @@ class FinSightApp extends StatefulWidget {
             : 'default';
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
-          builder: (_) => AuthGuard(
-            child: SplitwiseGroupDetailScreen(groupId: groupId),
-          ),
+          builder: (_) =>
+              AuthGuard(child: SplitwiseGroupDetailScreen(groupId: groupId)),
         );
       case AppRoutes.phase3SplitSms:
         final draft = routeArgs is SplitSmsDraft ? routeArgs : null;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
-          builder: (_) => AuthGuard(
-            child: SplitSmsExpenseScreen(initialDraft: draft),
-          ),
+          builder: (_) =>
+              AuthGuard(child: SplitSmsExpenseScreen(initialDraft: draft)),
         );
       case AppRoutes.phase3SettleUp:
-        final counterpartyId =
-            routeArgs is String && routeArgs.isNotEmpty ? routeArgs : null;
+        final counterpartyId = routeArgs is String && routeArgs.isNotEmpty
+            ? routeArgs
+            : null;
         return MaterialPageRoute(
           settings: RouteSettings(name: routeName, arguments: routeArgs),
           builder: (_) => AuthGuard(
@@ -475,9 +449,7 @@ class FinSightApp extends StatefulWidget {
           ),
         );
       default:
-        return MaterialPageRoute(
-          builder: (_) => const SplashScreen(),
-        );
+        return MaterialPageRoute(builder: (_) => const SplashScreen());
     }
   }
 

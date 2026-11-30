@@ -272,10 +272,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: const BorderRadius.all(Radius.circular(12)),
-                    borderSide: BorderSide(
-                      color: s.primary,
-                      width: 1.5,
-                    ),
+                    borderSide: BorderSide(color: s.primary, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -290,6 +287,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: _selectedCategory,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: 'Category',
                         labelStyle: TextStyle(
@@ -297,48 +295,60 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                           color: s.textSecondary,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: const BorderRadius.all(Radius.circular(12)),
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(12),
+                          ),
                           borderSide: BorderSide(color: s.border),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: const BorderRadius.all(Radius.circular(12)),
-                          borderSide: BorderSide(
-                            color: s.primary,
-                            width: 1.5,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(12),
                           ),
+                          borderSide: BorderSide(color: s.primary, width: 1.5),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 12,
                         ),
                       ),
-                      items: (() {
-                        final names = CategoryRegistry.instance.names;
-                        final base = names.isNotEmpty
-                            ? List<String>.from(names)
-                            : List<String>.from(CategoryMeta.validCategories);
-                        if (!base.contains(_selectedCategory)) {
-                          base.add(_selectedCategory);
-                        }
-                        return base;
-                      })().map((c) {
-                        return DropdownMenuItem(
-                          value: c,
-                          child: Row(
-                            children: [
-                              CategoryIcon(category: c, size: 24, iconSize: 14),
-                              const SizedBox(width: 8),
-                              Text(
-                                c,
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                ),
+                      items:
+                          (() {
+                            final names = CategoryRegistry.instance.names;
+                            final base = names.isNotEmpty
+                                ? List<String>.from(names)
+                                : List<String>.from(
+                                    CategoryMeta.validCategories,
+                                  );
+                            if (!base.contains(_selectedCategory)) {
+                              base.add(_selectedCategory);
+                            }
+                            return base;
+                          })().map((c) {
+                            return DropdownMenuItem(
+                              value: c,
+                              child: Row(
+                                children: [
+                                  CategoryIcon(
+                                    category: c,
+                                    size: 24,
+                                    iconSize: 14,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      c,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                       onChanged: (val) {
                         if (val != null) {
                           setState(() => _selectedCategory = val);
@@ -411,10 +421,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: const BorderRadius.all(Radius.circular(12)),
-                    borderSide: BorderSide(
-                      color: s.primary,
-                      width: 1.5,
-                    ),
+                    borderSide: BorderSide(color: s.primary, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -488,10 +495,9 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                       ],
                     );
                     Navigator.of(context).pop();
-                    Navigator.of(context).pushNamed(
-                      AppRoutes.phase3SplitSms,
-                      arguments: draft,
-                    );
+                    Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.phase3SplitSms, arguments: draft);
                   },
                   icon: const Icon(Icons.call_split_rounded, size: 18),
                   label: const Text('Split on Splitwise'),
@@ -570,13 +576,19 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             color: s.textSecondary,
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: s.textPrimary,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: s.textPrimary,
+            ),
           ),
         ),
       ],

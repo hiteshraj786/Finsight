@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +7,8 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/drift_splitwise_repository.dart';
+import '../data/phase3_repository_provider.dart';
 import 'splitwise_contracts.dart';
 
 /// Screen to push a parsed bank debit SMS to a Splitwise group (`SX-SMS-1..4`).
@@ -47,7 +51,7 @@ class _SplitSmsExpenseScreenState extends State<SplitSmsExpenseScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultSplitwiseRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.splitwise;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
 
     final draft = widget.initialDraft;
@@ -69,14 +73,76 @@ class _SplitSmsExpenseScreenState extends State<SplitSmsExpenseScreen> {
         (_members.isNotEmpty ? _members.first.memberId : 'you');
     _mode = draft?.mode ?? SplitMode.equal;
 
+    _rebuildMemberControllers();
+
+    _descriptionController.addListener(_markDirty);
+    _categoryController.addListener(_markDirty);
+
+    if (_groups.isEmpty) {
+      unawaited(_hydrateGroupsFromRepo());
+    }
+  }
+
+  void _rebuildMemberControllers() {
+    final oldControllers = _memberValueControllers.values.toList();
+    _memberValueControllers.clear();
+    if (oldControllers.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final c in oldControllers) {
+          c.dispose();
+        }
+      });
+    }
     for (final m in _members) {
       _memberValueControllers[m.memberId] = TextEditingController(
         text: _initialMemberInputText(m, _mode),
       );
     }
+  }
 
-    _descriptionController.addListener(_markDirty);
-    _categoryController.addListener(_markDirty);
+  Future<void> _hydrateGroupsFromRepo() async {
+    try {
+      final hub = await _repository.loadHub();
+      if (!mounted || hub.groups.isEmpty) return;
+      final firstGroupId = _selectedGroupId ?? hub.groups.first.id;
+      List<SplitMemberShare> loadedMembers = _members;
+      if (_repository is SplitwiseLocalManagement) {
+        final mgmt = _repository as SplitwiseLocalManagement;
+        final gm = await mgmt.loadGroupMembers(firstGroupId);
+        if (gm.length > 1) loadedMembers = gm;
+      }
+      if (!mounted) return;
+      setState(() {
+        _groups = hub.groups;
+        _selectedGroupId = firstGroupId;
+        _members = loadedMembers;
+        _rebuildMemberControllers();
+      });
+    } catch (_) {
+      // Safe fallback when repository has no groups or uses a minimal stub.
+    }
+  }
+
+  Future<void> _createQuickGroup() async {
+    final repo = _repository;
+    if (repo is! SplitwiseLocalManagement) return;
+    final mgmt = repo as SplitwiseLocalManagement;
+    final created = await showModalBottomSheet<SplitwiseGroup>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _QuickCreateGroupSheet(mgmt: mgmt),
+    );
+    if (created != null && mounted) {
+      final loadedMembers = await mgmt.loadGroupMembers(created.id);
+      if (!mounted) return;
+      setState(() {
+        _groups = <SplitwiseGroup>[created, ..._groups];
+        _selectedGroupId = created.id;
+        _members = loadedMembers;
+        _isDirty = true;
+        _rebuildMemberControllers();
+      });
+    }
   }
 
   @override
@@ -178,8 +244,21 @@ class _SplitSmsExpenseScreenState extends State<SplitSmsExpenseScreen> {
       ),
     );
     if (picked != null && mounted) {
+      List<SplitMemberShare>? updatedMembers;
+      if (_repository is SplitwiseLocalManagement && picked != _selectedGroupId) {
+        try {
+          updatedMembers = await (_repository as SplitwiseLocalManagement)
+              .loadGroupMembers(picked);
+        } catch (_) {}
+      }
+      if (!mounted) return;
       setState(() {
         _selectedGroupId = picked;
+        if (updatedMembers != null && updatedMembers.length > 1) {
+          _members = updatedMembers;
+          _paidByMemberId = 'you';
+          _rebuildMemberControllers();
+        }
         _isDirty = true;
       });
     }
@@ -415,8 +494,24 @@ class _SplitSmsExpenseScreenState extends State<SplitSmsExpenseScreen> {
                     title: Phase3Strings.t('Splitwise group'),
                     subtitle: selectedGroup?.name ?? Phase3Strings.t('Choose a group'),
                     trailingText: Phase3Strings.t('Change'),
-                    onTap: _groups.isEmpty ? null : _pickGroup,
+                    onTap: _groups.isEmpty
+                        ? (_repository is SplitwiseLocalManagement
+                            ? _createQuickGroup
+                            : null)
+                        : _pickGroup,
                   ),
+                  if (_groups.isEmpty && _repository is SplitwiseLocalManagement)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _createQuickGroup,
+                          icon: const Icon(Icons.group_add_outlined, size: 18),
+                          label: Text(Phase3Strings.t('Create group & add friends')),
+                        ),
+                      ),
+                    ),
                   const Divider(height: 1),
                   SettingRow(
                     leadingIcon: Icons.account_circle_outlined,
@@ -491,6 +586,9 @@ class _SplitSmsExpenseScreenState extends State<SplitSmsExpenseScreen> {
             _isSubmitting
                 ? Phase3Strings.t('Pushing to Splitwise...')
                 : Phase3Strings.t('Push to Splitwise'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
           style: FilledButton.styleFrom(
             minimumSize: Size.fromHeight(p3.minTouchTarget),
@@ -573,5 +671,115 @@ class _SplitSmsExpenseScreenState extends State<SplitSmsExpenseScreen> {
       return m.percentage.toStringAsFixed(1);
     }
     return '';
+  }
+}
+
+class _QuickCreateGroupSheet extends StatefulWidget {
+  final SplitwiseLocalManagement mgmt;
+
+  const _QuickCreateGroupSheet({required this.mgmt});
+
+  @override
+  State<_QuickCreateGroupSheet> createState() => _QuickCreateGroupSheetState();
+}
+
+class _QuickCreateGroupSheetState extends State<_QuickCreateGroupSheet> {
+  late final TextEditingController _groupCtrl;
+  late final TextEditingController _membersCtrl;
+  String? _err;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _groupCtrl = TextEditingController();
+    _membersCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _groupCtrl.dispose();
+    _membersCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('Create Splitwise Group'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _groupCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Group name'),
+                  hintText: Phase3Strings.t('e.g. Flat 402, Dinner'),
+                  errorText: _err,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _membersCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Member names (comma separated)'),
+                  hintText: Phase3Strings.t('e.g. Rahul, Aman'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        final clean = _groupCtrl.text.trim();
+                        if (clean.isEmpty) {
+                          setState(() => _err = Phase3Strings.t('Enter a group name'));
+                          return;
+                        }
+                        setState(() => _saving = true);
+                        final parsedMembers = _membersCtrl.text
+                            .split(',')
+                            .map((s) => s.trim())
+                            .where((s) => s.isNotEmpty)
+                            .map((s) => (name: s, upiId: null))
+                            .toList();
+                        final grp = await widget.mgmt.createGroup(
+                          name: clean,
+                          members: parsedMembers,
+                        );
+                        if (!mounted) return;
+                        FocusScope.of(this.context).unfocus();
+                        Navigator.of(this.context).pop(grp);
+                      },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Create & Select Group')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

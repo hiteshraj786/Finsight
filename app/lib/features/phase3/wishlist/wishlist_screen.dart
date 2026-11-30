@@ -9,6 +9,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'add_wishlist_item_screen.dart';
 
 enum _WishlistFilter { all, ready, notYet }
@@ -42,7 +43,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultWishlistRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.wishlist;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     unawaited(_load());
   }
@@ -93,7 +94,8 @@ class _WishlistScreenState extends State<WishlistScreen> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => AffordabilityCheckScreen(
-          repository: widget.affordabilityRepository,
+          repository: widget.affordabilityRepository ??
+              Phase3RepositoryProvider.affordability,
           wishlistRepository: _repository,
           initialItemId: item.id,
           presetTitle: item.title,
@@ -183,7 +185,12 @@ class _WishlistScreenState extends State<WishlistScreen> {
       stickyBar: FilledButton.icon(
         onPressed: () => _openAddEdit(),
         icon: const Icon(Icons.add_rounded),
-        label: Text(Phase3Strings.t('Add Wishlist Item')),
+        label: Text(
+          Phase3Strings.t('Add Wishlist Item'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
         style: FilledButton.styleFrom(
           minimumSize: Size.fromHeight(p3.minTouchTarget),
         ),
@@ -372,13 +379,20 @@ class _WishlistScreenState extends State<WishlistScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    MoneyFormatter.format(item.pricePaise),
-                    style: MoneyFormatter.tabular(
-                      TextStyle(
-                        color: p3.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 108),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        MoneyFormatter.format(item.pricePaise),
+                        style: MoneyFormatter.tabular(
+                          TextStyle(
+                            color: p3.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                   ),

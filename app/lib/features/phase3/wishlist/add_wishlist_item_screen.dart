@@ -6,6 +6,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 
 /// Form to add or edit a wishlist item (`AW-1..6`).
 class AddWishlistItemScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _AddWishlistItemScreenState extends State<AddWishlistItemScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultWishlistRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.wishlist;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
 
     final initial = widget.initialItem;
@@ -349,6 +350,9 @@ class _AddWishlistItemScreenState extends State<AddWishlistItemScreen> {
                 : Phase3Strings.t(
                     _isEditing ? 'Save Wishlist Item' : 'Add to Wishlist',
                   ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
         ),
       ),

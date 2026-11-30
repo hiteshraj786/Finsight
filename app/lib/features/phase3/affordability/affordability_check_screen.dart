@@ -7,6 +7,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'affordability_contracts.dart';
 
 /// "Can I Afford This?" screen covering YES / CAUTION / NO states consistently (`CA-1..6`).
@@ -53,9 +54,9 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultAffordabilityRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.affordability;
     _wishlistRepository =
-        widget.wishlistRepository ?? DefaultWishlistRepository();
+        widget.wishlistRepository ?? Phase3RepositoryProvider.wishlist;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     _activeItemId = widget.initialItemId;
     _activeTitle = widget.presetTitle;
@@ -89,17 +90,7 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
   }
 
   Future<void> _openChangeItemSheet() async {
-    final p3 = context.p3;
     final current = _assessment;
-    final titleCtrl = TextEditingController(
-      text: current?.itemTitle ?? _activeTitle ?? '',
-    );
-    final priceCtrl = TextEditingController(
-      text: current != null && current.itemPricePaise > 0
-          ? _rupeesText(current.itemPricePaise)
-          : '',
-    );
-
     List<WishlistItem> wishlistChoices = const <WishlistItem>[];
     try {
       final snap = await _wishlistRepository.loadSnapshot();
@@ -107,123 +98,24 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
     } catch (_) {
       wishlistChoices = const <WishlistItem>[];
     }
+    if (!mounted) return;
 
-    if (!mounted) {
-      titleCtrl.dispose();
-      priceCtrl.dispose();
-      return;
-    }
+    final hasRealItem = current != null &&
+        current.itemPricePaise > 0 &&
+        current.itemTitle.trim().isNotEmpty &&
+        current.itemTitle.trim() != 'Select an item to evaluate';
 
-    final selection = await showModalBottomSheet<({String? id, String title, int pricePaise})>(
+    final selection =
+        await showModalBottomSheet<({String? id, String title, int pricePaise})>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) {
-        String? errorText;
-        return StatefulBuilder(
-          builder: (sheetCtx, setSheetState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  p3.pagePadding,
-                  20,
-                  p3.pagePadding,
-                  MediaQuery.viewInsetsOf(sheetCtx).bottom + 24,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text(
-                        Phase3Strings.t('Check another purchase'),
-                        style: TextStyle(
-                          color: p3.textPrimary,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      if (wishlistChoices.isNotEmpty) ...<Widget>[
-                        Text(
-                          Phase3Strings.t('From your wishlist'),
-                          style: TextStyle(
-                            color: p3.textSecondary,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final item in wishlistChoices) ...<Widget>[
-                          SettingRow(
-                            leadingIcon: Icons.bookmark_border_rounded,
-                            title: item.title,
-                            trailingText: MoneyFormatter.format(item.pricePaise),
-                            onTap: () => Navigator.of(sheetContext).pop(
-                              (
-                                id: item.id,
-                                title: item.title,
-                                pricePaise: item.pricePaise,
-                              ),
-                            ),
-                          ),
-                          const Divider(height: 1),
-                        ],
-                        const SizedBox(height: 14),
-                      ],
-                      TextField(
-                        controller: titleCtrl,
-                        decoration: InputDecoration(
-                          labelText: Phase3Strings.t('Item name'),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: priceCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: <TextInputFormatter>[
-                          FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: Phase3Strings.t('Item price (₹)'),
-                          prefixText: '₹ ',
-                          errorText: errorText,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () {
-                          final price = _parseRupeesToPaise(priceCtrl.text);
-                          final name = titleCtrl.text.trim();
-                          if (name.isEmpty || price <= 0) {
-                            setSheetState(() {
-                              errorText = Phase3Strings.t(
-                                'Enter a valid item name and amount',
-                              );
-                            });
-                            return;
-                          }
-                          Navigator.of(sheetContext).pop(
-                            (id: null, title: name, pricePaise: price),
-                          );
-                        },
-                        style: FilledButton.styleFrom(
-                          minimumSize: Size.fromHeight(p3.minTouchTarget),
-                        ),
-                        child: Text(Phase3Strings.t('Evaluate Affordability')),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _ChangeItemSheet(
+        initialTitle: hasRealItem ? current.itemTitle : '',
+        initialPriceText:
+            hasRealItem ? _rupeesText(current.itemPricePaise) : '',
+        wishlistChoices: wishlistChoices,
+      ),
     );
-
-    titleCtrl.dispose();
-    priceCtrl.dispose();
 
     if (selection != null && mounted) {
       _activeItemId = selection.id;
@@ -234,67 +126,15 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
   }
 
   Future<void> _openEditReserveSheet(AffordabilityAssessment data) async {
-    final p3 = context.p3;
-    final ctrl = TextEditingController(
-      text: _rupeesText(data.savingsReservePaise),
-    );
     final updated = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            p3.pagePadding,
-            20,
-            p3.pagePadding,
-            MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                Phase3Strings.savingsReserve,
-                style: TextStyle(
-                  color: p3.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                Phase3Strings.t(
-                  'Minimum balance kept untouched for emergencies.',
-                ),
-                style: TextStyle(color: p3.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: '${Phase3Strings.savingsReserve} (₹)',
-                  prefixText: '₹ ',
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () {
-                  final val = _parseRupeesToPaise(ctrl.text);
-                  Navigator.of(sheetContext).pop(val);
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: Size.fromHeight(p3.minTouchTarget),
-                ),
-                child: Text(Phase3Strings.t('Update Savings Reserve')),
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _EditReserveSheet(
+        initialText: data.savingsReservePaise > 0
+            ? _rupeesText(data.savingsReservePaise)
+            : '',
       ),
     );
-    ctrl.dispose();
     if (updated != null && mounted) {
       try {
         await _repository.updateSavingsReserve(updated);
@@ -309,81 +149,16 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
   }
 
   Future<void> _openBalanceOverrideSheet(AffordabilityAssessment data) async {
-    final p3 = context.p3;
-    final ctrl = TextEditingController(
-      text: _rupeesText(data.effectiveBalancePaise),
-    );
-    bool useOverride = data.manualBalanceOverridePaise != null;
-
     final result = await showModalBottomSheet<({bool apply, int? value})>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (ctx, setSheetState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              p3.pagePadding,
-              20,
-              p3.pagePadding,
-              MediaQuery.viewInsetsOf(ctx).bottom + 24,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  Phase3Strings.t('Available cash balance'),
-                  style: TextStyle(
-                    color: p3.textPrimary,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  value: useOverride,
-                  onChanged: (v) => setSheetState(() => useOverride = v),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(Phase3Strings.t('Use manual balance override')),
-                  subtitle: Text(
-                    '${Phase3Strings.t('Detected')}: ${MoneyFormatter.format(data.currentBalancePaise)} (${_dateFormatter.formatRelativeDay(data.balanceAsOf)})',
-                    style: TextStyle(color: p3.textSecondary, fontSize: 12.5),
-                  ),
-                ),
-                if (useOverride) ...<Widget>[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: ctrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: Phase3Strings.t('Override balance (₹)'),
-                      prefixText: '₹ ',
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop(
-                      (
-                        apply: true,
-                        value: useOverride ? _parseRupeesToPaise(ctrl.text) : null,
-                      ),
-                    );
-                  },
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size.fromHeight(p3.minTouchTarget),
-                  ),
-                  child: Text(Phase3Strings.t('Apply Balance')),
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => _BalanceOverrideSheet(
+        initialOverrideActive: data.manualBalanceOverridePaise != null,
+        initialBalanceText: _rupeesText(data.effectiveBalancePaise),
+        detectedSubtitle:
+            '${Phase3Strings.t('Detected')}: ${MoneyFormatter.format(data.currentBalancePaise)} (${_dateFormatter.formatRelativeDay(data.balanceAsOf)})',
       ),
     );
-    ctrl.dispose();
 
     if (result != null && result.apply && mounted) {
       try {
@@ -583,13 +358,20 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    MoneyFormatter.format(data.itemPricePaise),
-                    style: MoneyFormatter.tabular(
-                      TextStyle(
-                        color: p3.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 116),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        MoneyFormatter.format(data.itemPricePaise),
+                        style: MoneyFormatter.tabular(
+                          TextStyle(
+                            color: p3.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -694,13 +476,20 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        MoneyFormatter.format(blocker.amountPaise),
-                        style: MoneyFormatter.tabular(
-                          TextStyle(
-                            color: p3.toneForeground(verdictTone),
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 116),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            MoneyFormatter.format(blocker.amountPaise),
+                            style: MoneyFormatter.tabular(
+                              TextStyle(
+                                color: p3.toneForeground(verdictTone),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -774,13 +563,21 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                         ),
                       ),
                     ),
-                    Text(
-                      MoneyFormatter.format(-data.itemPricePaise),
-                      style: MoneyFormatter.tabular(
-                        TextStyle(
-                          color: p3.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 116),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          MoneyFormatter.format(-data.itemPricePaise),
+                          style: MoneyFormatter.tabular(
+                            TextStyle(
+                              color: p3.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -814,13 +611,21 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                         ),
                       ),
                     ),
-                    Text(
-                      MoneyFormatter.format(data.leftAfterPurchasePaise),
-                      style: MoneyFormatter.tabular(
-                        TextStyle(
-                          color: p3.toneForeground(verdictTone),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          MoneyFormatter.format(data.leftAfterPurchasePaise),
+                          style: MoneyFormatter.tabular(
+                            TextStyle(
+                              color: p3.toneForeground(verdictTone),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -937,13 +742,21 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                       ],
                     ),
                   ),
-                  Text(
-                    MoneyFormatter.format(-amountPaise),
-                    style: MoneyFormatter.tabular(
-                      TextStyle(
-                        color: p3.textPrimary,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 112),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        MoneyFormatter.format(-amountPaise),
+                        style: MoneyFormatter.tabular(
+                          TextStyle(
+                            color: p3.textPrimary,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -981,13 +794,21 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                             ),
                           ),
                         ),
-                        Text(
-                          MoneyFormatter.format(-item.amountPaise),
-                          style: MoneyFormatter.tabular(
-                            TextStyle(
-                              color: p3.textSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 112),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              MoneyFormatter.format(-item.amountPaise),
+                              style: MoneyFormatter.tabular(
+                                TextStyle(
+                                  color: p3.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -1017,5 +838,341 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
       p = int.tryParse(parts[1].padRight(2, '0').substring(0, 2)) ?? 0;
     }
     return (r * 100) + p;
+  }
+}
+
+class _ChangeItemSheet extends StatefulWidget {
+  final String initialTitle;
+  final String initialPriceText;
+  final List<WishlistItem> wishlistChoices;
+
+  const _ChangeItemSheet({
+    required this.initialTitle,
+    required this.initialPriceText,
+    required this.wishlistChoices,
+  });
+
+  @override
+  State<_ChangeItemSheet> createState() => _ChangeItemSheetState();
+}
+
+class _ChangeItemSheetState extends State<_ChangeItemSheet> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _priceCtrl;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.initialTitle);
+    _priceCtrl = TextEditingController(text: widget.initialPriceText);
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _priceCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('Check another purchase'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (widget.wishlistChoices.isNotEmpty) ...<Widget>[
+                Text(
+                  Phase3Strings.t('From your wishlist'),
+                  style: TextStyle(
+                    color: p3.textSecondary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final item in widget.wishlistChoices) ...<Widget>[
+                  SettingRow(
+                    leadingIcon: Icons.bookmark_border_rounded,
+                    title: item.title,
+                    trailingText: MoneyFormatter.format(item.pricePaise),
+                    onTap: () {
+                      FocusScope.of(context).unfocus();
+                      Navigator.of(context).pop(
+                        (
+                          id: item.id,
+                          title: item.title,
+                          pricePaise: item.pricePaise,
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                ],
+                const SizedBox(height: 14),
+              ],
+              TextField(
+                controller: _titleCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Item name'),
+                  hintText: Phase3Strings.t('e.g. Sony headphones, Laptop'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _priceCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                ],
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Item price (₹)'),
+                  prefixText: '₹ ',
+                  errorText: _errorText,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  final price =
+                      _AffordabilityCheckScreenState._parseRupeesToPaise(
+                    _priceCtrl.text,
+                  );
+                  final name = _titleCtrl.text.trim();
+                  if (name.isEmpty || price <= 0) {
+                    setState(() {
+                      _errorText = Phase3Strings.t(
+                        'Enter a valid item name and amount',
+                      );
+                    });
+                    return;
+                  }
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).pop(
+                    (id: null, title: name, pricePaise: price),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Evaluate Affordability')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditReserveSheet extends StatefulWidget {
+  final String initialText;
+
+  const _EditReserveSheet({required this.initialText});
+
+  @override
+  State<_EditReserveSheet> createState() => _EditReserveSheetState();
+}
+
+class _EditReserveSheetState extends State<_EditReserveSheet> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.savingsReserve,
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                Phase3Strings.t(
+                  'Minimum balance kept untouched for emergencies.',
+                ),
+                style: TextStyle(color: p3.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ctrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: '${Phase3Strings.savingsReserve} (₹)',
+                  prefixText: '₹ ',
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  final val =
+                      _AffordabilityCheckScreenState._parseRupeesToPaise(
+                    _ctrl.text,
+                  );
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).pop(val);
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Update Savings Reserve')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BalanceOverrideSheet extends StatefulWidget {
+  final bool initialOverrideActive;
+  final String initialBalanceText;
+  final String detectedSubtitle;
+
+  const _BalanceOverrideSheet({
+    required this.initialOverrideActive,
+    required this.initialBalanceText,
+    required this.detectedSubtitle,
+  });
+
+  @override
+  State<_BalanceOverrideSheet> createState() => _BalanceOverrideSheetState();
+}
+
+class _BalanceOverrideSheetState extends State<_BalanceOverrideSheet> {
+  late final TextEditingController _ctrl;
+  late bool _useOverride;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialBalanceText);
+    _useOverride = widget.initialOverrideActive;
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('Available cash balance'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                value: _useOverride,
+                onChanged: (v) => setState(() => _useOverride = v),
+                contentPadding: EdgeInsets.zero,
+                title: Text(Phase3Strings.t('Use manual balance override')),
+                subtitle: Text(
+                  widget.detectedSubtitle,
+                  style: TextStyle(color: p3.textSecondary, fontSize: 12.5),
+                ),
+              ),
+              if (_useOverride) ...<Widget>[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _ctrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: Phase3Strings.t('Override balance (₹)'),
+                    prefixText: '₹ ',
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  final value = _useOverride
+                      ? _AffordabilityCheckScreenState._parseRupeesToPaise(
+                          _ctrl.text,
+                        )
+                      : null;
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).pop((apply: true, value: value));
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Apply Balance')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

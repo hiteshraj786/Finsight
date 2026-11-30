@@ -18,6 +18,9 @@ class DriftInsightsRepository implements InsightsRepository {
   DriftInsightsRepository({local.AppDatabase? database, Future<List<FinanceAccount>> Function()? accountsLoader})
       : _db = database ?? local.AppDatabase.instance, _accounts = accountsLoader ?? FinanceDataService.getCachedAccounts;
 
+  local.AppDatabase get database => _db;
+  Future<List<FinanceAccount>> Function() get accountsLoader => _accounts;
+
   @override
   Future<List<InsightTransaction>> confirmedTransactions({DateTime? from, DateTime? to}) async {
     final query = _db.select(_db.transactions)..where((t) => t.status.equals(TransactionStatus.confirmed.name));

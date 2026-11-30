@@ -7,6 +7,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'splitwise_contracts.dart';
 
 /// Splitwise account, sync, threshold, and settle-up reminder settings (`SS-1..6`).
@@ -37,7 +38,7 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultSplitwiseRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.splitwise;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     unawaited(_load());
   }
@@ -92,69 +93,20 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _settings = prev);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   Future<void> _editThreshold(SplitwiseSettingsState current) async {
-    final p3 = context.p3;
-    final ctrl = TextEditingController(
-      text: '${current.promptSmsThresholdPaise ~/ 100}',
-    );
     final updatedPaise = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            p3.pagePadding,
-            20,
-            p3.pagePadding,
-            MediaQuery.viewInsetsOf(sheetCtx).bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                Phase3Strings.t('SMS split prompt threshold'),
-                style: TextStyle(
-                  color: p3.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: ctrl,
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
-                decoration: InputDecoration(
-                  labelText: Phase3Strings.t('Minimum debit amount (₹)'),
-                  prefixText: '₹ ',
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () {
-                  final rupees = int.tryParse(ctrl.text.trim()) ?? 0;
-                  Navigator.of(sheetCtx).pop(rupees * 100);
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: Size.fromHeight(p3.minTouchTarget),
-                ),
-                child: Text(Phase3Strings.t('Save Threshold')),
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _EditThresholdSheet(
+        initialText: '${current.promptSmsThresholdPaise ~/ 100}',
       ),
     );
-    ctrl.dispose();
     if (updatedPaise != null && mounted) {
       await _saveUpdate(
         current.copyWith(promptSmsThresholdPaise: updatedPaise),
@@ -200,9 +152,9 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
         Navigator.of(context).pop(true);
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
   }
@@ -226,6 +178,8 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
               icon: Icon(Icons.link_off_rounded, color: p3.negativeFg),
               label: Text(
                 Phase3Strings.t('Disconnect Splitwise Account'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p3.negativeFg),
               ),
               style: OutlinedButton.styleFrom(
@@ -238,10 +192,7 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
     );
   }
 
-  Widget _buildBody(
-    Phase3ThemeExtension p3,
-    SplitwiseSettingsState? settings,
-  ) {
+  Widget _buildBody(Phase3ThemeExtension p3, SplitwiseSettingsState? settings) {
     if (_isLoading) {
       return const Phase3LoadingSkeleton();
     }
@@ -255,8 +206,8 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
     final syncText = _isSyncing
         ? Phase3Strings.t('Syncing Splitwise...')
         : settings.sync.lastSyncedAt != null
-            ? '${Phase3Strings.t('Last synced')}: ${_dateFormatter.formatRelativeDay(settings.sync.lastSyncedAt!)}'
-            : Phase3Strings.t('Not synced yet');
+        ? '${Phase3Strings.t('Last synced')}: ${_dateFormatter.formatRelativeDay(settings.sync.lastSyncedAt!)}'
+        : Phase3Strings.t('Not synced yet');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,10 +229,7 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   settings.profile.email,
-                  style: TextStyle(
-                    color: p3.heroSecondaryText,
-                    fontSize: 13.5,
-                  ),
+                  style: TextStyle(color: p3.heroSecondaryText, fontSize: 13.5),
                 ),
               ],
               const SizedBox(height: 12),
@@ -366,8 +314,9 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
                 subtitle: Phase3Strings.t(
                   'Offer one-tap Splitwise push for debit alerts above this amount.',
                 ),
-                trailingText:
-                    MoneyFormatter.format(settings.promptSmsThresholdPaise),
+                trailingText: MoneyFormatter.format(
+                  settings.promptSmsThresholdPaise,
+                ),
                 onTap: () => _editThreshold(settings),
               ),
             ],
@@ -382,9 +331,8 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
             children: <Widget>[
               SwitchListTile(
                 value: settings.settleUpRemindersEnabled,
-                onChanged: (v) => _saveUpdate(
-                  settings.copyWith(settleUpRemindersEnabled: v),
-                ),
+                onChanged: (v) =>
+                    _saveUpdate(settings.copyWith(settleUpRemindersEnabled: v)),
                 title: Text(
                   Phase3Strings.t('Settle-up reminders'),
                   style: TextStyle(
@@ -453,6 +401,86 @@ class _SplitwiseSettingsScreenState extends State<SplitwiseSettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _EditThresholdSheet extends StatefulWidget {
+  final String initialText;
+
+  const _EditThresholdSheet({required this.initialText});
+
+  @override
+  State<_EditThresholdSheet> createState() => _EditThresholdSheetState();
+}
+
+class _EditThresholdSheetState extends State<_EditThresholdSheet> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('SMS split prompt threshold'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _ctrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Minimum debit amount (₹)'),
+                  prefixText: '₹ ',
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  final rupees = int.tryParse(_ctrl.text.trim()) ?? 0;
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).pop(rupees * 100);
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Save Threshold')),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

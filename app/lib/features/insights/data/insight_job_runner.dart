@@ -1,7 +1,9 @@
 import '../../../core/constants/app_routes.dart';
+import '../../phase3/data/phase3_reminder_runner.dart';
 import '../domain/engines.dart';
 import '../domain/models.dart';
 import '../domain/currency_formatter.dart';
+import 'drift_insights_repository.dart';
 import 'insight_notification_service.dart';
 import 'insights_repository.dart';
 
@@ -52,6 +54,18 @@ class InsightJobRunner {
               '${pattern.merchant} · ${CurrencyFormatter.formatPaise(pattern.amountPaise)}',
           route: AppRoutes.insightsRecurring,
         );
+      }
+    }
+    final repo = repository;
+    if (repo is DriftInsightsRepository) {
+      try {
+        await Phase3ReminderRunner(
+          database: repo.database,
+          accountsLoader: repo.accountsLoader,
+          clock: clock,
+        ).runReminders();
+      } catch (_) {
+        // Phase 3 reminders must never block daily Phase 2 insight generation.
       }
     }
     return generated;

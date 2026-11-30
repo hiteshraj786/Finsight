@@ -6,6 +6,7 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/phase3_repository_provider.dart';
 import 'add_scheduled_outflow_screen.dart';
 import 'forecast_contracts.dart';
 
@@ -38,7 +39,7 @@ class _UpcomingForecastScreenState extends State<UpcomingForecastScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultForecastRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.forecast;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     unawaited(_loadSnapshot());
   }
@@ -202,13 +203,21 @@ class _UpcomingForecastScreenState extends State<UpcomingForecastScreen> {
                         ],
                       ),
                     ),
-                    Text(
-                      MoneyFormatter.format(outflow.amountPaise),
-                      style: MoneyFormatter.tabular(
-                        TextStyle(
-                          color: p3.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 112),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          MoneyFormatter.format(outflow.amountPaise),
+                          style: MoneyFormatter.tabular(
+                            TextStyle(
+                              color: p3.textPrimary,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -389,7 +398,12 @@ class _UpcomingForecastScreenState extends State<UpcomingForecastScreen> {
       stickyBar: FilledButton.icon(
         onPressed: () => _openAddEditOutflow(),
         icon: const Icon(Icons.add_rounded),
-        label: Text(Phase3Strings.t('Add Scheduled Outflow')),
+        label: Text(
+          Phase3Strings.t('Add Scheduled Outflow'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
         style: FilledButton.styleFrom(
           minimumSize: Size.fromHeight(p3.minTouchTarget),
         ),
@@ -592,15 +606,22 @@ class _UpcomingForecastScreenState extends State<UpcomingForecastScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
-                  Text(
-                    MoneyFormatter.format(-outflow.amountPaise),
-                    style: MoneyFormatter.tabular(
-                      TextStyle(
-                        // UF-1: ordinary bills & Splitwise dues use neutral amount color;
-                        // only overdue items use negative color.
-                        color: isOverdue ? p3.negativeFg : p3.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 112),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        MoneyFormatter.format(-outflow.amountPaise),
+                        style: MoneyFormatter.tabular(
+                          TextStyle(
+                            // UF-1: ordinary bills & Splitwise dues use neutral amount color;
+                            // only overdue items use negative color.
+                            color: isOverdue ? p3.negativeFg : p3.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ),

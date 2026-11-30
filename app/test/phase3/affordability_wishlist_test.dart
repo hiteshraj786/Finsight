@@ -455,4 +455,116 @@ void main() {
       );
     }
   });
+
+  group('Affordability bottom sheet dismiss animation & placeholder regression', () {
+    testWidgets(
+      'Change item starts empty for placeholder state and Change item / Reserve / Override sheets dismiss cleanly with zero _dependents.isEmpty errors while keyboard viewInsets animate',
+      (tester) async {
+        final repo = _FakeAffordabilityRepo()
+          ..lastTitle = 'Select an item to evaluate'
+          ..lastPricePaise = 0;
+        final wishRepo = _FakeWishlistRepo(items: const <WishlistItem>[]);
+        final insetsNotifier = ValueNotifier<EdgeInsets>(EdgeInsets.zero);
+        addTearDown(insetsNotifier.dispose);
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<EdgeInsets>(
+            valueListenable: insetsNotifier,
+            builder: (_, insets, child) => MediaQuery(
+              data: MediaQueryData(
+                size: const Size(360, 720),
+                viewInsets: insets,
+              ),
+              child: child!,
+            ),
+            child: MaterialApp(
+              theme: ThemeData(
+                useMaterial3: true,
+                extensions: const <ThemeExtension<dynamic>>[
+                  Phase3ThemeExtension.light,
+                ],
+              ),
+              home: AffordabilityCheckScreen(
+                repository: repo,
+                wishlistRepository: wishRepo,
+                clock: fakeClock,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Change item: empty input (NOT pre-filled with 'Select an item to evaluate')
+        await tester.tap(find.text('Change item'));
+        await tester.pumpAndSettle();
+        final itemNameField = tester.widget<TextField>(
+          find.widgetWithText(TextField, 'Item name'),
+        );
+        expect(itemNameField.controller?.text, isEmpty);
+
+        // Simulate open soft keyboard while editing and closing while dismissing sheet
+        insetsNotifier.value = const EdgeInsets.only(bottom: 240);
+        await tester.pump();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Item name'),
+          'Monitor',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Item price (₹)'),
+          '18000',
+        );
+        await tester.tap(find.text('Evaluate Affordability'));
+        insetsNotifier.value = EdgeInsets.zero;
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(repo.lastTitle, 'Monitor');
+        expect(repo.lastPricePaise, 1800000);
+
+        // 2. Balance override sheet with keyboard viewInsets animating during dismiss
+        await tester.tap(find.text('Available cash balance'));
+        await tester.pumpAndSettle();
+        insetsNotifier.value = const EdgeInsets.only(bottom: 240);
+        await tester.pump();
+        await tester.tap(find.text('Use manual balance override'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Override balance (₹)'),
+          '75000',
+        );
+        await tester.tap(find.text('Apply Balance'));
+        insetsNotifier.value = EdgeInsets.zero;
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(repo.overrideBalancePaise, 7500000);
+
+        // 3. Edit savings reserve sheet with keyboard viewInsets animating during dismiss
+        await tester.ensureVisible(find.text(Phase3Strings.savingsReserve));
+        await tester.tap(find.text(Phase3Strings.savingsReserve));
+        await tester.pumpAndSettle();
+        insetsNotifier.value = const EdgeInsets.only(bottom: 240);
+        await tester.pump();
+        await tester.enterText(
+          find.widgetWithText(TextField, '${Phase3Strings.savingsReserve} (₹)'),
+          '15000',
+        );
+        await tester.tap(find.text('Update Savings Reserve'));
+        insetsNotifier.value = EdgeInsets.zero;
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(repo.reservePaise, 1500000);
+      },
+    );
+  });
 }

@@ -6,6 +6,8 @@ import '../core/phase3_formatters.dart';
 import '../core/phase3_strings.dart';
 import '../core/phase3_theme.dart';
 import '../core/phase3_widgets.dart';
+import '../data/drift_splitwise_repository.dart';
+import '../data/phase3_repository_provider.dart';
 import 'connect_splitwise_screen.dart';
 import 'splitwise_contracts.dart';
 import 'splitwise_group_detail_screen.dart';
@@ -49,8 +51,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? DefaultSplitwiseRepository();
-    _dedupRepository = widget.dedupRepository ?? DefaultSplitwiseDedupRepository();
+    _repository = widget.repository ?? Phase3RepositoryProvider.splitwise;
+    _dedupRepository =
+        widget.dedupRepository ?? Phase3RepositoryProvider.splitwiseDedup;
     _dateFormatter = RelativeDateFormatter(clock: widget.clock);
     _tabController = TabController(
       length: 3,
@@ -98,9 +101,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       await _loadHub();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _isSyncing = false);
     }
@@ -110,11 +113,42 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
     final connected = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => ConnectSplitwiseScreen(
-          controller: widget.authController,
+          controller:
+              widget.authController ?? Phase3RepositoryProvider.splitwiseAuth,
         ),
       ),
     );
     if (connected == true && mounted) {
+      await _loadHub();
+    }
+  }
+
+  Future<void> _openCreateGroupSheet() async {
+    final repo = _repository;
+    if (repo is! SplitwiseLocalManagement) return;
+    final mgmt = repo as SplitwiseLocalManagement;
+
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _CreateGroupSheet(mgmt: mgmt),
+    );
+    if (created == true && mounted) {
+      await _loadHub();
+    }
+  }
+
+  Future<void> _openAddFriendSheet() async {
+    final repo = _repository;
+    if (repo is! SplitwiseLocalManagement) return;
+    final mgmt = repo as SplitwiseLocalManagement;
+
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _AddFriendSheet(mgmt: mgmt),
+    );
+    if (created == true && mounted) {
       await _loadHub();
     }
   }
@@ -155,10 +189,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       widget.onOpenSettleUp!(counterpartyId);
       return;
     }
-    Navigator.of(context).pushNamed(
-      '/phase3/splitwise/settle',
-      arguments: counterpartyId,
-    );
+    Navigator.of(
+      context,
+    ).pushNamed('/phase3/splitwise/settle', arguments: counterpartyId);
   }
 
   Future<void> _sendNudge(SplitwiseFriendBalance friend) async {
@@ -167,14 +200,16 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${Phase3Strings.t('Reminder sent to')} ${friend.name}'),
+          content: Text(
+            '${Phase3Strings.t('Reminder sent to')} ${friend.name}',
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -184,9 +219,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       await _loadHub();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -196,9 +231,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       await _loadHub();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -208,7 +243,8 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
     SplitwiseMatchedRecord? preselectedRecord,
   }) async {
     final p3 = context.p3;
-    String? selectedRecordId = preselectedRecord?.id ??
+    String? selectedRecordId =
+        preselectedRecord?.id ??
         (snapshot.matchedRecords.isNotEmpty
             ? snapshot.matchedRecords.first.id
             : null);
@@ -294,7 +330,8 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
                         ),
                       )
                     else ...<Widget>[
-                      for (final sms in snapshot.unlinkedSmsCandidates) ...<Widget>[
+                      for (final sms
+                          in snapshot.unlinkedSmsCandidates) ...<Widget>[
                         Phase3RadioRow<String>(
                           value: sms.smsId,
                           groupValue: selectedSmsId,
@@ -313,8 +350,8 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
                       FilledButton(
                         onPressed:
                             (selectedRecordId != null && selectedSmsId != null)
-                                ? () => Navigator.of(sheetCtx).pop(true)
-                                : null,
+                            ? () => Navigator.of(sheetCtx).pop(true)
+                            : null,
                         style: FilledButton.styleFrom(
                           minimumSize: Size.fromHeight(p3.minTouchTarget),
                         ),
@@ -342,9 +379,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
         await _loadHub();
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
   }
@@ -384,7 +421,12 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       return FilledButton.icon(
         onPressed: _openConnect,
         icon: const Icon(Icons.link_rounded),
-        label: Text(Phase3Strings.t('Connect Splitwise')),
+        label: Text(
+          Phase3Strings.t('Connect Splitwise'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
         style: FilledButton.styleFrom(
           minimumSize: Size.fromHeight(p3.minTouchTarget),
         ),
@@ -400,6 +442,9 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
             _isSyncing
                 ? Phase3Strings.t('Syncing...')
                 : Phase3Strings.t('Sync Splitwise Now'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
           style: FilledButton.styleFrom(
             minimumSize: Size.fromHeight(p3.minTouchTarget),
@@ -407,14 +452,20 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
         );
       case 1:
         // SF-3: payment icon (not +) and disabled when nothing is owed
-        final owedFriends =
-            snapshot.friends.where((f) => f.netBalancePaise < 0).toList();
+        final owedFriends = snapshot.friends
+            .where((f) => f.netBalancePaise < 0)
+            .toList();
         return FilledButton.icon(
           onPressed: owedFriends.isEmpty
               ? null
               : () => _triggerSettleUp(owedFriends.first.id),
           icon: const Icon(Icons.payments_outlined),
-          label: Text(Phase3Strings.settleUp),
+          label: Text(
+            Phase3Strings.settleUp,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
           style: FilledButton.styleFrom(
             minimumSize: Size.fromHeight(p3.minTouchTarget),
           ),
@@ -423,7 +474,12 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
         return FilledButton.icon(
           onPressed: () => _openManualLinkPicker(snapshot),
           icon: const Icon(Icons.add_link_rounded),
-          label: Text(Phase3Strings.t('Link Bank SMS Manually')),
+          label: Text(
+            Phase3Strings.t('Link Bank SMS Manually'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
           style: FilledButton.styleFrom(
             minimumSize: Size.fromHeight(p3.minTouchTarget),
           ),
@@ -465,19 +521,35 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
       children: <Widget>[
         TabBar(
           controller: _tabController,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
           tabs: <Tab>[
             Tab(
-              text:
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                   '${Phase3Strings.t('Groups')} (${snapshot.groups.length})',
+                  maxLines: 1,
+                ),
+              ),
             ),
             Tab(
-              text:
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                   '${Phase3Strings.t('Friends')} (${snapshot.friends.length})',
+                  maxLines: 1,
+                ),
+              ),
             ),
             // SG-3 / GB-8: "Matched" instead of "Dedup"
             Tab(
-              text:
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                   '${Phase3Strings.matchedTab} (${snapshot.matchedRecords.length})',
+                  maxLines: 1,
+                ),
+              ),
             ),
           ],
         ),
@@ -545,6 +617,17 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
           ),
         ),
         SizedBox(height: p3.sectionGap),
+        if (_repository is SplitwiseLocalManagement) ...<Widget>[
+          Align(
+            alignment: Alignment.centerRight,
+            child: Phase3ActionChipButton(
+              label: Phase3Strings.t('New group'),
+              icon: Icons.group_add_outlined,
+              onPressed: _openCreateGroupSheet,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (snapshot.groups.isEmpty)
           Phase3EmptyState(
             icon: Icons.groups_outlined,
@@ -552,6 +635,12 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
             message: Phase3Strings.t(
               'Shared Splitwise groups will appear here after syncing.',
             ),
+            actionLabel: _repository is SplitwiseLocalManagement
+                ? Phase3Strings.t('Create Group')
+                : null,
+            onAction: _repository is SplitwiseLocalManagement
+                ? _openCreateGroupSheet
+                : null,
           )
         else
           for (var i = 0; i < snapshot.groups.length; i++) ...<Widget>[
@@ -576,15 +665,15 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
         leadingTone: owes
             ? Phase3SemanticTone.negative
             : settled
-                ? Phase3SemanticTone.neutral
-                : Phase3SemanticTone.positive,
+            ? Phase3SemanticTone.neutral
+            : Phase3SemanticTone.positive,
         title: group.name,
         subtitle: dueSub,
         trailingText: settled
             ? Phase3Strings.t('Settled')
             : owes
-                ? MoneyFormatter.format(group.netBalancePaise)
-                : MoneyFormatter.format(group.netBalancePaise, showPlus: true),
+            ? MoneyFormatter.format(group.netBalancePaise)
+            : MoneyFormatter.format(group.netBalancePaise, showPlus: true),
         onTap: () => _openGroupDetail(group.id),
       ),
     );
@@ -594,13 +683,14 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
     Phase3ThemeExtension p3,
     SplitwiseHubSnapshot snapshot,
   ) {
-    final oweYou =
-        snapshot.friends.where((f) => f.netBalancePaise > 0).toList();
-    final youOwe =
-        snapshot.friends.where((f) => f.netBalancePaise < 0).toList();
+    final oweYou = snapshot.friends
+        .where((f) => f.netBalancePaise > 0)
+        .toList();
+    final youOwe = snapshot.friends
+        .where((f) => f.netBalancePaise < 0)
+        .toList();
     final owedTotal = oweYou.fold<int>(0, (s, f) => s + f.netBalancePaise);
-    final oweTotal =
-        youOwe.fold<int>(0, (s, f) => s + (-f.netBalancePaise));
+    final oweTotal = youOwe.fold<int>(0, (s, f) => s + (-f.netBalancePaise));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -640,6 +730,17 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
           ),
         ),
         SizedBox(height: p3.sectionGap),
+        if (_repository is SplitwiseLocalManagement) ...<Widget>[
+          Align(
+            alignment: Alignment.centerRight,
+            child: Phase3ActionChipButton(
+              label: Phase3Strings.t('Add friend'),
+              icon: Icons.person_add_outlined,
+              onPressed: _openAddFriendSheet,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (snapshot.friends.isEmpty)
           Phase3EmptyState(
             icon: Icons.person_outline_rounded,
@@ -647,6 +748,12 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
             message: Phase3Strings.t(
               'Individual balances with Splitwise friends appear here.',
             ),
+            actionLabel: _repository is SplitwiseLocalManagement
+                ? Phase3Strings.t('Add Friend')
+                : null,
+            onAction: _repository is SplitwiseLocalManagement
+                ? _openAddFriendSheet
+                : null,
           )
         else
           for (var i = 0; i < snapshot.friends.length; i++) ...<Widget>[
@@ -666,8 +773,8 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
     final tone = youOwe
         ? Phase3SemanticTone.negative
         : owedToYou
-            ? Phase3SemanticTone.positive
-            : Phase3SemanticTone.neutral;
+        ? Phase3SemanticTone.positive
+        : Phase3SemanticTone.neutral;
 
     return Phase3SurfaceCard(
       child: Column(
@@ -720,18 +827,25 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                youOwe
-                    ? MoneyFormatter.format(friend.netBalancePaise)
-                    : MoneyFormatter.format(
-                        friend.netBalancePaise,
-                        showPlus: owedToYou,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 108),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    youOwe
+                        ? MoneyFormatter.format(friend.netBalancePaise)
+                        : MoneyFormatter.format(
+                            friend.netBalancePaise,
+                            showPlus: owedToYou,
+                          ),
+                    style: MoneyFormatter.tabular(
+                      TextStyle(
+                        color: p3.toneForeground(tone),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
-                style: MoneyFormatter.tabular(
-                  TextStyle(
-                    color: p3.toneForeground(tone),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
@@ -747,13 +861,13 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
                 label: youOwe
                     ? Phase3Strings.t('You owe')
                     : owedToYou
-                        ? Phase3Strings.t('Owes you')
-                        : Phase3Strings.t('Settled'),
+                    ? Phase3Strings.t('Owes you')
+                    : Phase3Strings.t('Settled'),
                 icon: youOwe
                     ? Icons.arrow_upward_rounded
                     : owedToYou
-                        ? Icons.arrow_downward_rounded
-                        : Icons.check_rounded,
+                    ? Icons.arrow_downward_rounded
+                    : Icons.check_rounded,
                 tone: tone,
               ),
               // SF-4: >=48x48dp action buttons instead of tiny inline links
@@ -809,20 +923,20 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
   ) {
     final (badgeLabel, badgeIcon, badgeTone) = switch (record.badgeType) {
       MatchBadgeType.autoMatched => (
-          Phase3Strings.autoMatched,
-          Icons.check_circle_outline_rounded,
-          Phase3SemanticTone.positive,
-        ),
+        Phase3Strings.autoMatched,
+        Icons.check_circle_outline_rounded,
+        Phase3SemanticTone.positive,
+      ),
       MatchBadgeType.needsReview => (
-          Phase3Strings.needsReview,
-          Icons.warning_amber_rounded,
-          Phase3SemanticTone.caution,
-        ),
+        Phase3Strings.needsReview,
+        Icons.warning_amber_rounded,
+        Phase3SemanticTone.caution,
+      ),
       MatchBadgeType.manuallyLinked => (
-          Phase3Strings.manuallyLinked,
-          Icons.link_rounded,
-          Phase3SemanticTone.brand,
-        ),
+        Phase3Strings.manuallyLinked,
+        Icons.link_rounded,
+        Phase3SemanticTone.brand,
+      ),
     };
 
     return Phase3SurfaceCard(
@@ -850,10 +964,7 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
                     const SizedBox(height: 3),
                     Text(
                       '${record.smsSummary} · ${_dateFormatter.formatAbsolute(record.occurredAt)}',
-                      style: TextStyle(
-                        color: p3.textSecondary,
-                        fontSize: 12.5,
-                      ),
+                      style: TextStyle(color: p3.textSecondary, fontSize: 12.5),
                     ),
                   ],
                 ),
@@ -882,10 +993,7 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
           Text(
             '${Phase3Strings.t('Bank SMS debit')}: ${MoneyFormatter.format(record.smsTotalPaise)}',
             style: MoneyFormatter.tabular(
-              TextStyle(
-                color: p3.textSecondary,
-                fontSize: 12.5,
-              ),
+              TextStyle(color: p3.textSecondary, fontSize: 12.5),
             ),
           ),
           const SizedBox(height: 10),
@@ -925,6 +1033,221 @@ class _SplitwiseHubScreenState extends State<SplitwiseHubScreen>
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CreateGroupSheet extends StatefulWidget {
+  final SplitwiseLocalManagement mgmt;
+
+  const _CreateGroupSheet({required this.mgmt});
+
+  @override
+  State<_CreateGroupSheet> createState() => _CreateGroupSheetState();
+}
+
+class _CreateGroupSheetState extends State<_CreateGroupSheet> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _membersCtrl;
+  String? _err;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController();
+    _membersCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _membersCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('Create Splitwise Group'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Group name'),
+                  hintText: Phase3Strings.t('e.g. Flat 402, Goa Trip'),
+                  errorText: _err,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _membersCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Member names (comma separated)'),
+                  hintText: Phase3Strings.t('e.g. Rahul, Aman'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        final cleanName = _nameCtrl.text.trim();
+                        if (cleanName.isEmpty) {
+                          setState(() => _err = Phase3Strings.t('Enter a group name'));
+                          return;
+                        }
+                        setState(() => _saving = true);
+                        final members = _membersCtrl.text
+                            .split(',')
+                            .map((s) => s.trim())
+                            .where((s) => s.isNotEmpty)
+                            .map((s) => (name: s, upiId: null))
+                            .toList();
+                        await widget.mgmt.createGroup(
+                          name: cleanName,
+                          members: members,
+                        );
+                        if (!mounted) return;
+                        FocusScope.of(this.context).unfocus();
+                        Navigator.of(this.context).pop(true);
+                      },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Create Group')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddFriendSheet extends StatefulWidget {
+  final SplitwiseLocalManagement mgmt;
+
+  const _AddFriendSheet({required this.mgmt});
+
+  @override
+  State<_AddFriendSheet> createState() => _AddFriendSheetState();
+}
+
+class _AddFriendSheetState extends State<_AddFriendSheet> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _upiCtrl;
+  String? _err;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController();
+    _upiCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _upiCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p3 = context.p3;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          p3.pagePadding,
+          20,
+          p3.pagePadding,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                Phase3Strings.t('Add Splitwise Friend'),
+                style: TextStyle(
+                  color: p3.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('Friend name'),
+                  errorText: _err,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _upiCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: Phase3Strings.t('UPI ID (optional)'),
+                  hintText: 'name@bank',
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        final cleanName = _nameCtrl.text.trim();
+                        if (cleanName.isEmpty) {
+                          setState(() => _err = Phase3Strings.t('Enter a friend name'));
+                          return;
+                        }
+                        setState(() => _saving = true);
+                        await widget.mgmt.addFriend(
+                          name: cleanName,
+                          upiId: _upiCtrl.text.trim().isEmpty
+                              ? null
+                              : _upiCtrl.text.trim(),
+                        );
+                        if (!mounted) return;
+                        FocusScope.of(this.context).unfocus();
+                        Navigator.of(this.context).pop(true);
+                      },
+                style: FilledButton.styleFrom(
+                  minimumSize: Size.fromHeight(p3.minTouchTarget),
+                ),
+                child: Text(Phase3Strings.t('Add Friend')),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
