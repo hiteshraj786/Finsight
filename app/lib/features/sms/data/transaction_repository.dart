@@ -521,6 +521,19 @@ class TransactionRepository {
     );
   }
 
+  /// Deletes transactions from accounts outside [last4s]. Transactions that
+  /// name no account are kept. Returns how many were deleted.
+  Future<int> deleteOutsideAccounts(Set<String> last4s) async {
+    if (last4s.isEmpty) return 0;
+    return (_db.delete(_db.transactions)..where(
+          (t) =>
+              t.accountLast4.isNotNull() &
+              t.accountLast4.equals('').not() &
+              t.accountLast4.isNotIn(last4s),
+        ))
+        .go();
+  }
+
   Future<void> deleteAll() async {
     await _db.delete(_db.transactions).go();
     await _db.delete(_db.merchantRules).go();

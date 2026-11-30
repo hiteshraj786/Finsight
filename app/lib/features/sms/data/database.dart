@@ -68,11 +68,16 @@ class AppDatabase extends _$AppDatabase {
     beforeOpen: (_) async {
       await customStatement('PRAGMA busy_timeout = 5000');
       await customStatement('PRAGMA journal_mode = WAL');
+      // Databases created by older builds can already be at the current
+      // schemaVersion without the Phase 2 tables (onUpgrade never ran for
+      // them). The statements are idempotent, so ensure they exist on every
+      // open before indexing them.
+      await _createPhase2Tables();
       await _createIndexes();
     },
     onCreate: (m) async {
       await m.createAll();
-      await _createPhase2Tables(m);
+      await _createPhase2Tables();
       await _createIndexes();
       await seedBuiltInCategories();
     },
@@ -84,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(appStates);
       }
       if (from < 3) {
-        await _createPhase2Tables(m);
+        await _createPhase2Tables();
         await m.createTable(customCategories);
       }
       if (from < 4) {
@@ -123,28 +128,28 @@ class AppDatabase extends _$AppDatabase {
     return added;
   }
 
-  Future<void> _createPhase2Tables(Migrator m) async {
-    await m.database.customStatement('''CREATE TABLE IF NOT EXISTS budgets (
+  Future<void> _createPhase2Tables() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS budgets (
       id INTEGER PRIMARY KEY AUTOINCREMENT, category_id TEXT NOT NULL,
       limit_amount INTEGER NOT NULL, period TEXT NOT NULL,
       alert_threshold REAL NOT NULL DEFAULT 0.8, notify_on_over INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL)''');
-    await m.database.customStatement(
+    await customStatement(
       '''CREATE TABLE IF NOT EXISTS recurring_patterns (
       id INTEGER PRIMARY KEY AUTOINCREMENT, merchant TEXT NOT NULL, amount INTEGER NOT NULL,
       interval_days INTEGER NOT NULL, next_expected_date INTEGER NOT NULL, status TEXT NOT NULL,
       last_seen_at INTEGER NOT NULL, confidence REAL NOT NULL)''',
     );
-    await m.database.customStatement(
+    await customStatement(
       '''CREATE TABLE IF NOT EXISTS savings_goals (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, target_amount INTEGER NOT NULL,
       saved_amount INTEGER NOT NULL DEFAULT 0, target_date INTEGER NOT NULL, created_at INTEGER NOT NULL)''',
     );
-    await m.database.customStatement('''CREATE TABLE IF NOT EXISTS insights (
+    await customStatement('''CREATE TABLE IF NOT EXISTS insights (
       id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, message TEXT NOT NULL,
       generated_at INTEGER NOT NULL, related_txn_ids TEXT NOT NULL DEFAULT '[]',
       is_read INTEGER NOT NULL DEFAULT 0)''');
-    await m.database.customStatement(
+    await customStatement(
       '''CREATE TABLE IF NOT EXISTS unusual_flags (
       id INTEGER PRIMARY KEY AUTOINCREMENT, txn_id INTEGER NOT NULL, reason TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL)''',

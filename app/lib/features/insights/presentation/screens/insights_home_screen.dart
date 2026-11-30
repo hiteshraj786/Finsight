@@ -119,6 +119,11 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
   int get _totalSpendPaise =>
       _categorySpends.fold<int>(0, (sum, item) => sum + item.amountPaise);
 
+  /// Spending in real categories only, leaving out Uncategorized.
+  int get _categorizedSpendPaise => _categorySpends
+      .where((item) => item.category.trim().toLowerCase() != 'uncategorized')
+      .fold<int>(0, (sum, item) => sum + item.amountPaise);
+
   double get _periodChange {
     final values = _categorySpends
         .map((item) => item.percentageChange)
@@ -335,6 +340,27 @@ class _InsightsHomeScreenState extends State<InsightsHomeScreen> {
               ),
               Text(
                 'Avg ${CurrencyFormatter.formatPaise((_totalSpendPaise / _periodDays).round())}/day',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.95),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Excluding uncategorized'.tr(),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
+              ),
+              Text(
+                'Avg ${CurrencyFormatter.formatPaise((_categorizedSpendPaise / _periodDays).round())}/day',
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

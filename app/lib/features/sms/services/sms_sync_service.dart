@@ -6,10 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/services/finance_data_service.dart';
 import '../data/transaction_repository.dart';
 import '../models/parsed_transaction.dart';
 import '../models/raw_sms_message.dart';
 import '../presentation/controllers/popup_queue_controller.dart';
+import 'account_scope.dart';
 import 'background_sms_handler.dart';
 import 'incoming_sms_importer.dart';
 import 'payment_popup.dart';
@@ -37,7 +39,10 @@ class SmsSyncService with WidgetsBindingObserver {
 
   Future<void> attach() async {
     _attachedShells++;
-    if (_attachedShells == 1) WidgetsBinding.instance.addObserver(this);
+    if (_attachedShells == 1) {
+      WidgetsBinding.instance.addObserver(this);
+      FinanceDataService.changes.addListener(_onAccountsChanged);
+    }
     await refresh();
   }
 
@@ -46,14 +51,45 @@ class SmsSyncService with WidgetsBindingObserver {
     _attachedShells--;
     if (_attachedShells == 0) {
       WidgetsBinding.instance.removeObserver(this);
+      FinanceDataService.changes.removeListener(_onAccountsChanged);
     }
   }
 
   Future<void> refresh() async {
     await _ensureListening();
+    await syncAccounts();
     await syncNewMessages();
     await _backfillPaymentMethodsOnce();
   }
+
+  void _onAccountsChanged() => unawaited(syncAccounts());
+
+  /// Keeps SMS transactions limited to the accounts the user has added.
+  ///
+  /// Removes transactions from accounts that are not added, and when an
+  /// account is added later, imports its past SMS from the inbox.
+  Future<void> syncAccounts() => _serialized(() async {
+        final accounts = await FinanceDataService.getCachedAccounts();
+        final registered = AccountScope.last4Of(
+          accounts.map((a) => a.maskedAccountNumber),
+        );
+        final previous = await AccountScope.load(repository);
+        if (registered.length != previous.length ||
+            !registered.containsAll(previous)) {
+          await AccountScope.save(repository, registered);
+        }
+        await repository.deleteOutsideAccounts(registered);
+
+        // Before any account was added every SMS was already imported.
+        final added = registered.difference(previous);
+        if (previous.isEmpty || added.isEmpty || !await _hasPermission) return;
+        final messages = await reader.fetchInboxMessages();
+        final scan = await compute(_processInBackground, messages);
+        await repository.insertNewFromScan([
+          for (final tx in scan.transactions)
+            if (added.contains(tx.accountLast4?.trim())) tx,
+        ]);
+      });
 
   Future<void> _backfillPaymentMethodsOnce() {
     return _serialized(() async {
@@ -132,9 +168,11 @@ class SmsSyncService with WidgetsBindingObserver {
         final messages = await reader.fetchInboxMessages(sinceMillis: since);
         if (messages.isEmpty) return;
         final scan = await compute(_processInBackground, messages);
+        final registered = await AccountScope.load(repository);
         final toInsert = <ParsedTransaction>[];
         final keysToLookup = <String>[];
         for (final tx in scan.transactions) {
+          if (!AccountScope.allows(tx, registered)) continue;
           final key = TransactionRepository.computeDedupeKey(tx);
           if (await repository.findByDedupeKey(key) != null) continue;
           toInsert.add(tx);
@@ -160,13 +198,18 @@ class SmsSyncService with WidgetsBindingObserver {
         }
       });
 
-  Future<FullImportResult> importFullInbox() {
+  /// Imports bank SMS received after [since], or the whole inbox when null.
+  Future<FullImportResult> importFullInbox({DateTime? since}) {
     final completer = Completer<FullImportResult>();
     unawaited(_serialized(() async {
       try {
-        final messages = await reader.fetchInboxMessages();
+        final messages = await reader.fetchInboxMessages(
+          sinceMillis: since?.millisecondsSinceEpoch,
+        );
         await _ensureListening();
-        final scan = await compute(_processInBackground, messages);
+        final registered = await AccountScope.load(repository);
+        final fullScan = await compute(_processInBackground, messages);
+        final scan = _onlyRegistered(fullScan, registered);
         final existingKeys = <String>{};
         for (final tx in scan.transactions) {
           final key = TransactionRepository.computeDedupeKey(tx);
@@ -222,6 +265,28 @@ class SmsSyncService with WidgetsBindingObserver {
       unawaited(refresh());
     }
   }
+}
+
+/// [scan] without the transactions from accounts the user has not added.
+ScanResult _onlyRegistered(ScanResult scan, Set<String> registered) {
+  final kept = [
+    for (final tx in scan.transactions)
+      if (AccountScope.allows(tx, registered)) tx,
+  ];
+  if (kept.length == scan.transactions.length) return scan;
+  return ScanResult(
+    messagesChecked: scan.messagesChecked,
+    transactionsFound: kept.length,
+    duplicates: scan.duplicates,
+    skipped: scan.skipped + scan.transactions.length - kept.length,
+    rejectionReasons: {
+      ...scan.rejectionReasons,
+      'Account not added': scan.transactions.length - kept.length,
+    },
+    senderCounts: scan.senderCounts,
+    transactions: kept,
+    unreadableMessages: scan.unreadableMessages,
+  );
 }
 
 ScanResult _processInBackground(List<RawSmsMessage> messages) =>

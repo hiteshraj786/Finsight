@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../services/categories/category_registry.dart';
+import '../../../insights/data/insights_repository_provider.dart';
+import '../../../insights/domain/models.dart';
 import '../../../phase3/splitwise/splitwise_contracts.dart';
 import '../../data/transaction_repository.dart';
 import '../../models/parsed_transaction.dart';
@@ -55,6 +57,12 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
   int _otherPastCount = 0;
   bool _isLoadingOtherCount = true;
 
+  /// Recurring payment saved for this merchant, if any.
+  RecurringPattern? _recurring;
+  bool _savingRecurring = false;
+
+  bool get _isRecurring => _recurring?.status == RecurringStatus.confirmed;
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +71,63 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     _selectedCategory = CategoryMeta.sanitize(widget.transaction.category);
     _ensureCategoriesLoaded();
     _loadOtherPastTransactions();
+    _loadRecurring();
+  }
+
+  Future<RecurringPattern?> _findRecurring() async {
+    final merchant = widget.transaction.party.trim().toLowerCase();
+    final patterns =
+        await InsightsRepositoryProvider.current.getRecurringPatterns();
+    return patterns
+        .where((p) => p.merchant.trim().toLowerCase() == merchant)
+        .firstOrNull;
+  }
+
+  Future<void> _loadRecurring() async {
+    try {
+      final found = await _findRecurring();
+      if (mounted) setState(() => _recurring = found);
+    } catch (_) {
+      // The toggle just starts off.
+    }
+  }
+
+  /// Marks this merchant as a monthly payment, or stops treating it as one.
+  Future<void> _setRecurring(bool monthly) async {
+    final tx = widget.transaction;
+    final repo = InsightsRepositoryProvider.current;
+    setState(() => _savingRecurring = true);
+    try {
+      final existing = _recurring ?? await _findRecurring();
+      if (existing?.id != null) {
+        await repo.setRecurringStatus(
+          existing!.id!,
+          monthly ? RecurringStatus.confirmed : RecurringStatus.ignored,
+        );
+      } else if (monthly) {
+        await repo.saveDetectedPatterns([
+          RecurringPattern(
+            merchant: tx.party.trim(),
+            amountPaise: tx.amountPaise,
+            intervalDays: 30,
+            nextExpectedDate: DateTime(tx.date.year, tx.date.month + 1, tx.date.day),
+            status: RecurringStatus.confirmed,
+            lastSeenAt: tx.date,
+            confidence: 1,
+          ),
+        ]);
+      }
+      final saved = await _findRecurring();
+      if (mounted) setState(() => _recurring = saved);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update recurring payment.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingRecurring = false);
+    }
   }
 
   Future<void> _ensureCategoriesLoaded() async {
@@ -381,7 +446,32 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                 ),
               ],
               if (tx.type == TransactionType.debit && tx.amountPaise > 0) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _isRecurring,
+                  activeThumbColor: s.primary,
+                  secondary: Icon(Icons.event_repeat_rounded, color: s.primary),
+                  title: Text(
+                    'Monthly recurring payment',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: s.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Payments to ${tx.party} show in Recurring payments',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      color: s.textSecondary,
+                    ),
+                  ),
+                  onChanged: _savingRecurring ? null : _setRecurring,
+                ),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () {
                     final draft = SplitSmsDraft(

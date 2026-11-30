@@ -474,17 +474,24 @@ class FinanceDashboardData {
         (total, account) => total + (account.latestBalance ?? 0),
       );
 
-  double get monthSpend {
+  /// Transactions that occurred in the current calendar month (local time).
+  Iterable<FinanceTransaction> get monthTransactions {
     final now = DateTime.now();
-    return transactions
-        .where(
-          (transaction) =>
-              transaction.direction == TransactionDirection.debit &&
-              transaction.occurredAt.year == now.year &&
-              transaction.occurredAt.month == now.month,
-        )
-        .fold<double>(0, (total, transaction) => total + transaction.amount);
+    return transactions.where((transaction) {
+      final at = transaction.occurredAt.toLocal();
+      return at.year == now.year && at.month == now.month;
+    });
   }
+
+  double get monthSpend => monthTransactions
+      .where((transaction) => transaction.direction == TransactionDirection.debit)
+      .fold<double>(0, (total, transaction) => total + transaction.amount);
+
+  double get monthIncome => monthTransactions
+      .where((transaction) => transaction.direction == TransactionDirection.credit)
+      .fold<double>(0, (total, transaction) => total + transaction.amount);
+
+  int get monthTransactionCount => monthTransactions.length;
 }
 
 class FinanceAccount {

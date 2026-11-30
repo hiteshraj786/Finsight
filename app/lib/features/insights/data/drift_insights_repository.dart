@@ -229,7 +229,9 @@ class DriftInsightsRepository implements InsightsRepository {
   @override
   Future<List<RecurringPattern>> getRecurring() async {
     var list = await getRecurringPatterns();
-    if (list.isEmpty) {
+    // Payments the user marked as monthly have confidence 1 and should not
+    // stop the first automatic detection.
+    if (list.every((p) => p.confidence >= 1)) {
       final txns = await confirmedTransactions();
       final detected = RecurringDetector(clock: DateTime.now).detect(txns);
       if (detected.isNotEmpty) {

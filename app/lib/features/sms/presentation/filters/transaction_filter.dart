@@ -95,6 +95,25 @@ class TransactionFilter {
     this.sort = SortOrder.newest,
   });
 
+  /// What the transactions list opens with: this month's transactions.
+  static const thisMonth = TransactionFilter(period: PeriodFilter.thisMonth);
+
+  /// Shows exactly the calendar month starting at [month]. The current month
+  /// is stored as [PeriodFilter.thisMonth] so it keeps meaning "this month".
+  TransactionFilter forMonth(DateTime month, DateTime now) {
+    final isCurrent = month.year == now.year && month.month == now.month;
+    return TransactionFilter(
+      type: type,
+      categories: categories,
+      methods: methods,
+      accounts: accounts,
+      statuses: statuses,
+      period: isCurrent ? PeriodFilter.thisMonth : PeriodFilter.specificMonth,
+      month: isCurrent ? null : DateTime(month.year, month.month),
+      sort: sort,
+    );
+  }
+
   int get activeCount =>
       (type == TypeFilter.all ? 0 : 1) +
       categories.length +

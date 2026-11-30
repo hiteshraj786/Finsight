@@ -11,6 +11,7 @@ import '../../services/sms_sync_service.dart';
 import '../controllers/popup_queue_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bottom_nav.dart';
+import '../widgets/import_period_sheet.dart';
 import 'empty_states.dart';
 import 'import_complete_screen.dart';
 import 'import_scanning_screen.dart';
@@ -33,10 +34,14 @@ class SmsShellScreen extends StatefulWidget {
   final SmsPipeline pipeline;
   final TransactionRepository repository;
 
+  /// Starts an import (after asking for the period) as soon as it opens.
+  final bool startImport;
+
   SmsShellScreen({
     super.key,
     SmsPipeline? pipeline,
     TransactionRepository? repository,
+    this.startImport = false,
   })  : pipeline = pipeline ?? SmsPipeline(),
         repository = repository ?? TransactionRepository();
 
@@ -65,6 +70,11 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
     super.initState();
     _checkInitialPermission();
     unawaited(_syncService.attach());
+    if (widget.startImport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_startScan());
+      });
+    }
   }
 
   @override
@@ -98,6 +108,9 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
     }
 
     unawaited(_syncService.ensureListening());
+    if (!mounted) return;
+    final period = await ImportPeriodSheet.show(context);
+    if (period == null || !mounted) return;
     setState(() {
       _flowState = ShellFlowState.scanning;
       _scanChecked = 0;
@@ -106,7 +119,9 @@ class _SmsShellScreenState extends State<SmsShellScreen> {
     });
 
     try {
-      final result = await _syncService.importFullInbox();
+      final result = await _syncService.importFullInbox(
+        since: period.since(DateTime.now()),
+      );
       final res = result.scan;
       final insertRes = result.insert;
 

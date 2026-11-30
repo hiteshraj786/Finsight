@@ -17,6 +17,7 @@ import '../sms/presentation/screens/manual_add_sheet.dart';
 import '../sms/presentation/screens/new_transaction_popup_sheet.dart';
 import '../sms/presentation/screens/sms_shell_screen.dart';
 import '../sms/presentation/screens/transaction_detail_sheet.dart';
+import '../sms/presentation/screens/transactions_screen.dart';
 import '../sms/services/sms_sync_service.dart';
 import '../sms/services/payment_notification_service.dart';
 import '../sms/services/payment_popup.dart';
@@ -46,227 +47,70 @@ class _ActivityScreenState extends State<ActivityScreen> {
     super.dispose();
   }
 
-  void _openSmsReview() {
+  void _openSms({bool startImport = false}) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => SmsShellScreen(repository: _repository),
+        builder: (_) => SmsShellScreen(
+          repository: _repository,
+          startImport: startImport,
+        ),
       ),
     );
   }
 
+  void _openManualAdd() {
+    ManualAddSheet.show(
+      context,
+      repository: _repository,
+      onSaved: () => setState(() {}),
+    );
+  }
+
+  /// This month's transactions with the filter bar. Import, review and
+  /// manual add live in the top-right menu.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(
-          'Activity'.tr(),
-          style: GoogleFonts.inter(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: scheme.onSurface,
-          ),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Add manual transaction'.tr(),
-            icon: const Icon(Icons.add_rounded),
-            onPressed: () {
-              ManualAddSheet.show(
-                context,
-                repository: _repository,
-                onSaved: () => setState(() {}),
-              );
-            },
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: StreamBuilder<List<ParsedTransaction>>(
-          stream: _repository.watchAll(statusFilter: TransactionStatus.pending),
-          builder: (context, snapshot) {
-            final pendingTxs = snapshot.data ?? [];
-            final pendingCount = pendingTxs.length;
-
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-              children: [
-                // SMS Transactions Review Card (from Home)
-                _buildSmsCard(scheme, pendingCount),
-                const SizedBox(height: 20),
-
-                // Quick actions
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildActionTile(
-                        icon: Icons.sync_rounded,
-                        title: 'Scan SMS'.tr(),
-                        subtitle: 'Import new messages'.tr(),
-                        color: AppColors.primary,
-                        onTap: _openSmsReview,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _buildActionTile(
-                        icon: Icons.edit_note_rounded,
-                        title: 'Add Manual'.tr(),
-                        subtitle: 'Record an expense'.tr(),
-                        color: AppColors.secondary,
-                        onTap: () {
-                          ManualAddSheet.show(
-                            context,
-                            repository: _repository,
-                            onSaved: () => setState(() {}),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSmsCard(ColorScheme scheme, int pendingCount) {
-    final subtitle = pendingCount > 0
-        ? '$pendingCount to review'
-        : 'Import from SMS';
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(
-              Icons.sms_rounded,
-              color: scheme.primary,
-              size: 26,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SMS transactions',
-                  style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: pendingCount > 0
-                        ? AppColors.secondary
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          FilledButton.tonal(
-            onPressed: _openSmsReview,
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  pendingCount > 0 ? 'Review' : 'Import',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Icon(Icons.arrow_forward_ios_rounded, size: 12),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Ink(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: color.withValues(alpha: 0.15),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
+    return TransactionsScreen(
+      repository: _repository,
+      onAddManual: _openManualAdd,
+      title: 'Activity'.tr(),
+      actions: [
+        PopupMenuButton<VoidCallback>(
+          tooltip: 'More',
+          icon: Icon(Icons.more_vert_rounded, color: scheme.onSurface),
+          onSelected: (action) => action(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: () => _openSms(startImport: true),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.sync_rounded),
+                title: Text('Import SMS'.tr()),
+                subtitle: Text('Choose how far back'.tr()),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: scheme.onSurfaceVariant,
+            PopupMenuItem(
+              value: _openSms,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.fact_check_outlined),
+                title: Text('Review SMS'.tr()),
+                subtitle: Text('Confirm imported transactions'.tr()),
+              ),
+            ),
+            PopupMenuItem(
+              value: _openManualAdd,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.edit_note_rounded),
+                title: Text('Add Manual'.tr()),
+                subtitle: Text('Record an expense'.tr()),
               ),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -289,6 +133,9 @@ class MainShellScreen extends StatefulWidget {
 class _MainShellScreenState extends State<MainShellScreen> {
   late int _currentIndex;
   final SmsSyncService _syncService = SmsSyncService.instance;
+  late final Stream<List<ParsedTransaction>> _pendingStream = _syncService
+      .repository
+      .watchAll(statusFilter: TransactionStatus.pending);
   bool _popupModalOpen = false;
 
   @override
@@ -412,11 +259,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 'shell_stack_${LanguageService.current}_${CurrencyService.current}',
               ),
               index: _currentIndex,
-              children: const [
-                HomeScreen(),
-                ActivityScreen(),
-                InsightsScreen(),
-                ProfileScreen(),
+              children: [
+                HomeScreen(
+                  onOpenTab: (index) => setState(() => _currentIndex = index),
+                ),
+                const ActivityScreen(),
+                const InsightsScreen(),
+                const ProfileScreen(),
               ],
             ),
             bottomNavigationBar: SafeArea(
@@ -430,16 +279,25 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _navItem(0, Icons.home_rounded, 'Home'.tr(), scheme),
                     _navItem(
-                      1,
-                      Icons.receipt_long_outlined,
-                      'Activity'.tr(),
+                      0,
+                      Icons.account_balance_wallet_outlined,
+                      'Home'.tr(),
                       scheme,
+                    ),
+                    StreamBuilder<List<ParsedTransaction>>(
+                      stream: _pendingStream,
+                      builder: (context, snapshot) => _navItem(
+                        1,
+                        Icons.receipt_long_outlined,
+                        'Activity'.tr(),
+                        scheme,
+                        badge: snapshot.data?.length ?? 0,
+                      ),
                     ),
                     _navItem(
                       2,
-                      Icons.insights_rounded,
+                      Icons.query_stats_rounded,
                       'Insights'.tr(),
                       scheme,
                     ),
@@ -459,7 +317,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  Widget _navItem(int index, IconData icon, String label, ColorScheme scheme) {
+  Widget _navItem(
+    int index,
+    IconData icon,
+    String label,
+    ColorScheme scheme, {
+    int badge = 0,
+  }) {
     final active = _currentIndex == index;
     return InkWell(
       onTap: () => setState(() => _currentIndex = index),
@@ -468,10 +332,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              color: active ? scheme.primary : scheme.onSurfaceVariant,
-              size: 23,
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text(badge > 99 ? '99+' : '$badge'),
+              backgroundColor: AppColors.warning,
+              textColor: const Color(0xFF3A2A06),
+              child: Icon(
+                icon,
+                color: active ? scheme.primary : scheme.onSurfaceVariant,
+                size: 23,
+              ),
             ),
             const SizedBox(height: 4),
             Text(

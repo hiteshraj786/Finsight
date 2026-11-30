@@ -1,6 +1,7 @@
 import '../data/transaction_repository.dart';
 import '../models/parsed_transaction.dart';
 import '../models/raw_sms_message.dart';
+import 'account_scope.dart';
 import 'sms_pipeline.dart';
 
 class IncomingSmsImporter {
@@ -19,6 +20,9 @@ class IncomingSmsImporter {
       isLowConfidence: filtered.isLowConfidence,
     );
     if (tx == null) return null;
+    if (!AccountScope.allows(tx, await AccountScope.load(repository))) {
+      return null;
+    }
     final key = TransactionRepository.computeDedupeKey(tx);
     if (await repository.findByDedupeKey(key) != null) return null;
     await repository.insertNewFromScan([tx]);
