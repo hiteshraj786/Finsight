@@ -12,7 +12,7 @@ void main() {
         .get();
     final tables = rows.map((row) => row.read<String>('name')).toSet();
 
-    expect(database.schemaVersion, 6);
+    expect(database.schemaVersion, 9);
     expect(
       tables,
       containsAll(<String>[

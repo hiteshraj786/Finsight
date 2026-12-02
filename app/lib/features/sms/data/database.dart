@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -105,6 +105,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await _createPhase3Tables();
+      }
+      if (from < 9) {
+        await seedBuiltInCategories();
       }
     },
   );

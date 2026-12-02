@@ -34,6 +34,8 @@ class CategoryIcons {
     'bank': Icons.account_balance_rounded,
     'party': Icons.celebration_rounded,
     'transfer': Icons.swap_horiz_rounded,
+    'produce': Icons.eco_rounded,
+    'subscriptions': Icons.subscriptions_rounded,
   };
 
   static IconData of(String key) => byKey[key] ?? byKey[fallbackKey]!;
