@@ -6,6 +6,7 @@ import '../../../core/services/finance_data_service.dart';
 import '../../sms/data/database.dart' as local;
 import '../../sms/models/transaction_status.dart';
 import '../../sms/models/transaction_type.dart';
+import '../../sms/rules/merchant_directory.dart';
 import '../domain/engines.dart';
 import '../domain/models.dart';
 import 'insights_repository.dart';
@@ -46,18 +47,35 @@ class DriftInsightsRepository implements InsightsRepository {
     final safeLimit = limit.clamp(1, 200);
     final rows = await _db.customSelect('''SELECT party AS label, SUM(amount_paise) AS total, COUNT(*) AS count
       FROM transactions WHERE status=? AND type=? AND date>=? AND date<?
-      GROUP BY normalized_party, party ORDER BY total DESC LIMIT ?''', variables: [
+      GROUP BY normalized_party, party''', variables: [
       Variable.withString('confirmed'), Variable.withString('debit'), Variable.withDateTime(from.toUtc()),
-      Variable.withDateTime(to.toUtc()), Variable.withInt(safeLimit),
+      Variable.withDateTime(to.toUtc()),
     ]).get();
+    // Well-known merchants appear under several names ("Swiggy Stores",
+    // "Bundl Technologies"), so they are added up under the brand name.
+    final merged = <String, ({String label, int total, int count})>{};
+    for (final row in rows) {
+      final party = row.read<String>('label');
+      final brand = MerchantDirectory.match(party)?.name;
+      final key = brand ?? '~$party';
+      final previous = merged[key];
+      merged[key] = (
+        label: brand ?? party,
+        total: (previous?.total ?? 0) + row.read<int>('total'),
+        count: (previous?.count ?? 0) + row.read<int>('count'),
+      );
+    }
+    final top = merged.values.toList()
+      ..sort((a, b) => b.total.compareTo(a.total));
+    final shown = top.take(safeLimit).toList();
     var rank = 1;
-    final totalSpend = rows.fold<int>(0, (sum, r) => sum + r.read<int>('total'));
-    return rows.map((row) {
-      final total = row.read<int>('total');
-      final count = row.read<int>('count');
+    final totalSpend = shown.fold<int>(0, (sum, r) => sum + r.total);
+    return shown.map((row) {
+      final total = row.total;
+      final count = row.count;
       return MerchantStat(
         rank: rank++,
-        merchant: row.read<String>('label'),
+        merchant: row.label,
         amountPaise: total,
         transactionCount: count,
         avgAmountPaise: count > 0 ? (total ~/ count) : 0,

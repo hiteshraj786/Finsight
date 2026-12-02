@@ -35,6 +35,11 @@ class AffordabilityAssessment {
   final int savingsReservePaise;
   final int upcomingBillsPaise;
   final int splitwiseDuesPaise;
+
+  /// Average essential spending (food, groceries, travel, bills) expected in
+  /// the next 30 days, set aside like Splitwise dues.
+  final int essentialSpendPaise;
+  final List<AffordabilityBreakdownItem> essentialBreakdown;
   final int leftAfterPurchasePaise;
   final AffordabilityVerdict verdict;
   final String reasoning;
@@ -57,6 +62,8 @@ class AffordabilityAssessment {
     required this.savingsReservePaise,
     required this.upcomingBillsPaise,
     required this.splitwiseDuesPaise,
+    this.essentialSpendPaise = 0,
+    this.essentialBreakdown = const <AffordabilityBreakdownItem>[],
     required this.leftAfterPurchasePaise,
     required this.verdict,
     required this.reasoning,

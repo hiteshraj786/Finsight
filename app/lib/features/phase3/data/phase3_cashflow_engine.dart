@@ -7,6 +7,7 @@ import '../../sms/models/transaction_type.dart';
 import '../affordability/affordability_contracts.dart';
 import '../core/phase3_formatters.dart';
 import '../forecast/forecast_contracts.dart';
+import 'essential_spend.dart';
 
 /// App-state keys persisted in Drift's `app_states` table for Phase 3.
 abstract final class Phase3AppStateKeys {
@@ -87,6 +88,10 @@ class Phase3CashflowSnapshot {
   final List<AffordabilityBreakdownItem> billsBreakdown;
   final List<AffordabilityBreakdownItem> splitwiseBreakdown;
 
+  /// Average monthly spending in essential categories (food, groceries,
+  /// travel, bills), set aside for the next 30 days like Splitwise dues.
+  final EssentialSpendEstimate essentialSpend;
+
   const Phase3CashflowSnapshot({
     required this.detectedBalancePaise,
     required this.manualBalanceOverridePaise,
@@ -101,7 +106,10 @@ class Phase3CashflowSnapshot {
     required this.outflows,
     required this.billsBreakdown,
     required this.splitwiseBreakdown,
+    this.essentialSpend = EssentialSpendEstimate.empty,
   });
+
+  int get essentialSpendPaise => essentialSpend.forDays(30);
 
   int get effectiveBalancePaise =>
       manualBalanceOverridePaise ?? detectedBalancePaise;
@@ -219,11 +227,21 @@ class Phase3CashflowCalculator {
       );
     }
 
+    // 6b. Everyday essential spending expected over the same 30 days.
+    final essentialSpend = await EssentialSpendCalculator(
+      db: db,
+      clock: clock,
+    ).compute();
+
     final effectiveBalance = manualOverride ?? detectedBalancePaise;
     final splitwiseDues = splitwiseResult.totalDuesPaise;
     final upcomingTotal = upcomingBillsPaise + splitwiseDues;
     final safeHeadroom =
-        effectiveBalance - upcomingBillsPaise - splitwiseDues - savingsReserve;
+        effectiveBalance -
+        upcomingBillsPaise -
+        splitwiseDues -
+        essentialSpend.forDays(30) -
+        savingsReserve;
 
     // 7. Next expected salary/income date (>= ₹10,000 credit)
     final salaryDate = await _estimateNextSalaryDate(now);
@@ -242,6 +260,7 @@ class Phase3CashflowCalculator {
       outflows: allOutflows,
       billsBreakdown: billsBreakdown,
       splitwiseBreakdown: splitwiseResult.breakdown,
+      essentialSpend: essentialSpend,
     );
   }
 

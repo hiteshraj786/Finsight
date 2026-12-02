@@ -102,7 +102,7 @@ void main() {
 
   group('InsightsHomeScreen Explore section', () {
     testWidgets(
-        'shows 4 cards initially with left-bottom More button and toggles Show less cleanly',
+        'shows the 4 merged sections and the Cash flow card, with no More toggle',
         (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final db = AppDatabase(NativeDatabase.memory());
@@ -122,35 +122,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Budgets'), findsOneWidget);
-      expect(find.text('Recurring'), findsOneWidget);
+      // Budgets + Savings goals + Wishlist, Recurring + bills, Cashflow +
+      // Forecast + Can I afford this? are each one entry now.
+      expect(find.text('Budgets & goals'), findsOneWidget);
+      expect(find.text('Subscriptions & bills'), findsOneWidget);
       expect(find.text('Merchants'), findsOneWidget);
-      expect(find.text('Savings goals'), findsOneWidget);
-      expect(find.text('Upcoming Forecast'), findsNothing);
-      expect(find.text('Can I Afford This?'), findsNothing);
-
-      final moreFinder = find.text('More');
-      await tester.ensureVisible(moreFinder);
-      await tester.pumpAndSettle();
-      expect(moreFinder, findsOneWidget);
-      final screenRect = tester.getRect(find.byType(InsightsHomeScreen));
-      final moreRect = tester.getRect(moreFinder);
-      expect(moreRect.left - screenRect.left, lessThan(80));
-
-      await tester.tap(moreFinder);
-      await tester.pumpAndSettle();
-      expect(find.text('Upcoming Forecast'), findsOneWidget);
-      expect(find.text('Can I Afford This?'), findsOneWidget);
-      expect(find.text('Wishlist'), findsOneWidget);
       expect(find.text('Splitwise'), findsOneWidget);
-      expect(find.text('Show less'), findsOneWidget);
+      await tester.ensureVisible(find.text('Cash flow'));
+      expect(find.text('Cash flow'), findsOneWidget);
+      for (final old in [
+        'Budgets',
+        'Recurring',
+        'Savings goals',
+        'Upcoming Forecast',
+        'Can I Afford This?',
+        'Wishlist',
+        'More',
+      ]) {
+        expect(find.text(old), findsNothing, reason: '$old was merged');
+      }
       expect(tester.takeException(), isNull);
-
-      await tester.ensureVisible(find.text('Show less'));
-      await tester.tap(find.text('Show less'));
-      await tester.pumpAndSettle();
-      expect(find.text('Upcoming Forecast'), findsNothing);
-      expect(find.text('More'), findsOneWidget);
 
       // Unmount tree and flush Drift's zero-duration stream-store cleanup timer.
       await tester.pumpWidget(const SizedBox.shrink());

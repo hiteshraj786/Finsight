@@ -49,6 +49,7 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
 
   bool _billsExpanded = false;
   bool _splitwiseExpanded = false;
+  bool _essentialsExpanded = false;
   bool _isSavingWishlist = false;
 
   @override
@@ -537,6 +538,16 @@ class _AffordabilityCheckScreenState extends State<AffordabilityCheckScreen> {
                 expanded: _splitwiseExpanded,
                 onToggle: () =>
                     setState(() => _splitwiseExpanded = !_splitwiseExpanded),
+              ),
+              const Divider(height: 1),
+              _buildExpandableDeductionRow(
+                p3: p3,
+                title: Phase3Strings.t('Everyday essentials (next 30 days)'),
+                amountPaise: data.essentialSpendPaise,
+                items: data.essentialBreakdown,
+                expanded: _essentialsExpanded,
+                onToggle: () =>
+                    setState(() => _essentialsExpanded = !_essentialsExpanded),
               ),
               const Divider(height: 1),
               SettingRow(

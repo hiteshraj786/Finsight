@@ -94,6 +94,7 @@ class DriftAffordabilityRepository implements AffordabilityRepository {
         cashflow.effectiveBalancePaise -
         cashflow.upcomingBillsPaise -
         cashflow.splitwiseDuesPaise -
+        cashflow.essentialSpendPaise -
         price;
 
     final minComfortBuffer = math.max(
@@ -128,7 +129,7 @@ class DriftAffordabilityRepository implements AffordabilityRepository {
       if (leftAfter >= minComfortBuffer) {
         verdict = AffordabilityVerdict.safe;
         reasoning =
-            'Comfortable buffer remains after covering upcoming bills, Splitwise dues, and savings reserve.';
+            'Comfortable buffer remains after covering upcoming bills, Splitwise dues, everyday essentials, and savings reserve.';
       } else {
         verdict = AffordabilityVerdict.caution;
         reasoning =
@@ -141,7 +142,7 @@ class DriftAffordabilityRepository implements AffordabilityRepository {
     } else {
       verdict = AffordabilityVerdict.blocked;
       reasoning =
-          'Insufficient balance after reserving upcoming bills, Splitwise dues, and savings reserve.';
+          'Insufficient balance after reserving upcoming bills, Splitwise dues, everyday essentials, and savings reserve.';
       blockers.addAll(cashflow.billsBreakdown);
       blockers.addAll(cashflow.splitwiseBreakdown);
     }
@@ -162,6 +163,17 @@ class DriftAffordabilityRepository implements AffordabilityRepository {
       savingsReservePaise: cashflow.savingsReservePaise,
       upcomingBillsPaise: cashflow.upcomingBillsPaise,
       splitwiseDuesPaise: cashflow.splitwiseDuesPaise,
+      essentialSpendPaise: cashflow.essentialSpendPaise,
+      essentialBreakdown: [
+        for (final entry in cashflow.essentialSpend.monthlyByCategory.entries)
+          if (entry.value > 0)
+            AffordabilityBreakdownItem(
+              id: 'essential_${entry.key}',
+              title: '${entry.key} (monthly average)',
+              amountPaise: entry.value,
+              isBlocking: false,
+            ),
+      ],
       leftAfterPurchasePaise: leftAfter,
       verdict: verdict,
       reasoning: reasoning,

@@ -8,11 +8,15 @@ class CustomDonutChart extends StatefulWidget {
   final Widget? centerWidget;
   final double size;
 
+  /// Called when a slice is tapped.
+  final ValueChanged<CategorySpend>? onSectionTap;
+
   const CustomDonutChart({
     super.key,
     required this.items,
     this.centerWidget,
     this.size = 220,
+    this.onSectionTap,
   });
 
   @override
@@ -60,6 +64,13 @@ class _CustomDonutChartState extends State<CustomDonutChart> {
             PieChartData(
               pieTouchData: PieTouchData(
                 touchCallback: (event, pieTouchResponse) {
+                  final tapped =
+                      pieTouchResponse?.touchedSection?.touchedSectionIndex ?? -1;
+                  if (event is FlTapUpEvent &&
+                      tapped >= 0 &&
+                      tapped < widget.items.length) {
+                    widget.onSectionTap?.call(widget.items[tapped]);
+                  }
                   setState(() {
                     if (!event.isInterestedForInteractions ||
                         pieTouchResponse == null ||

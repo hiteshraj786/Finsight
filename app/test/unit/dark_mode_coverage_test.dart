@@ -122,7 +122,7 @@ void main() {
     });
 
     testWidgets(
-      'live Light <-> Dark animated theme transition on InsightsHomeScreen (More button) throws zero exceptions',
+      'live Light <-> Dark animated theme transition on InsightsHomeScreen throws zero exceptions',
       (tester) async {
         AppTheme.themeMode.value = ThemeMode.dark;
         addTearDown(() => AppTheme.themeMode.value = ThemeMode.light);
@@ -153,9 +153,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        // Expand "More" & toggle light -> dark mid-animation frames
-        await tester.ensureVisible(find.text('More'));
-        await tester.tap(find.text('More'));
+        // Scroll to the bottom of the screen & toggle light -> dark
+        // mid-animation frames
+        await tester.ensureVisible(find.text('Cash flow'));
         await tester.pumpAndSettle();
 
         AppTheme.themeMode.value = ThemeMode.dark;
