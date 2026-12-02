@@ -182,6 +182,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           await _syncService.repository.updatePartyAndCategory(
             tx.id!,
             category: category,
+            applyToPast: true,
           );
           await _syncService.repository.updateStatus(
             tx.id!,

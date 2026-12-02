@@ -164,6 +164,7 @@ class _PaymentOverlayState extends State<PaymentOverlay> {
       await _repository.updatePartyAndCategory(
         transaction.id!,
         category: _category,
+        applyToPast: true,
       );
     }
     await _repository.updateStatus(transaction!.id!, status);

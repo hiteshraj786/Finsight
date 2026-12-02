@@ -8,6 +8,7 @@ import '../models/transaction_type.dart';
 import '../models/payment_method.dart';
 import '../../../data/models/category_definition.dart';
 import '../../../data/catalogs/predefined_categories.dart';
+import '../rules/merchant_directory.dart';
 import '../services/sms_categorizer.dart';
 import '../services/dedupe.dart';
 import 'database.dart';
@@ -75,9 +76,13 @@ class TransactionRepository {
     return 'fp:${tx.amountPaise}:${tx.type.name}:$account:$partyLower:$dayKey';
   }
 
+  /// Whether [norm] names a real receiver. "Unknown" is what the parser
+  /// stores when it cannot read one, so rules must never be saved for it.
+  static bool isNamedParty(String norm) => norm.isNotEmpty && norm != 'unknown';
+
   Future<String> suggestCategory(String party) async {
     final norm = normalizeParty(party);
-    if (norm.isEmpty) return 'Uncategorized';
+    if (!isNamedParty(norm)) return 'Uncategorized';
 
     // 1. User rule exact normalized match
     final exactRule = await (_db.select(
@@ -108,6 +113,11 @@ class TransactionRepository {
     final categories = await (_db.select(
       _db.customCategories,
     )..orderBy([(category) => OrderingTerm(expression: category.id)])).get();
+
+    // 3a. Well-known merchants (Swiggy, Amazon, Uber, ...).
+    final known = _knownMerchantCategory(party, categories);
+    if (known != null) return known;
+
     String? keywordCategory;
     var keywordLength = 0;
     final lowerParty = party.toLowerCase();
@@ -115,7 +125,8 @@ class TransactionRepository {
       for (final keyword in CategoryDefinition.parseKeywords(
         category.keywords,
       )) {
-        if (lowerParty.contains(keyword) && keyword.length >= keywordLength) {
+        if (SmsCategorizer.keywordMatches(lowerParty, keyword) &&
+            keyword.length >= keywordLength) {
           keywordLength = keyword.length;
           keywordCategory = category.name;
         }
@@ -130,13 +141,28 @@ class TransactionRepository {
         : defaultCat;
   }
 
+  /// The category of a well-known merchant, if that category still exists
+  /// (the user may have deleted it).
+  static String? _knownMerchantCategory(
+    String party,
+    List<CustomCategory> categories,
+  ) {
+    final known = MerchantDirectory.match(party);
+    if (known == null) return null;
+    final wanted = known.category.toLowerCase();
+    for (final category in categories) {
+      if (category.name.toLowerCase() == wanted) return category.name;
+    }
+    return null;
+  }
+
   Future<void> saveMerchantRule(
     String party,
     String category, {
     bool applyToPast = false,
   }) async {
     final norm = normalizeParty(party);
-    if (norm.isEmpty) return;
+    if (!isNamedParty(norm)) return;
 
     final existing = await (_db.select(
       _db.merchantRules,
@@ -204,6 +230,13 @@ class TransactionRepository {
 
         if (existing != null) {
           existingCount++;
+          await _fillUnknownParty(
+            existing,
+            tx,
+            ruleByNorm,
+            allUserRules,
+            categories,
+          );
         } else {
           final norm = normalizeParty(tx.party);
           final userChoseCategory =
@@ -257,6 +290,45 @@ class TransactionRepository {
     );
   });
 
+  /// Older versions could not read some bank SMS layouts and stored the
+  /// receiver as "Unknown". When the same SMS is imported again and the
+  /// receiver can now be read, save it, and recategorise the transaction
+  /// unless the user picked its category.
+  Future<void> _fillUnknownParty(
+    Transaction existing,
+    ParsedTransaction tx,
+    Map<String, String> ruleByNorm,
+    List<MerchantRule> allUserRules,
+    List<CustomCategory> categories,
+  ) async {
+    if (isNamedParty(normalizeParty(existing.party))) return;
+    final norm = normalizeParty(tx.party);
+    if (!isNamedParty(norm)) return;
+    final keepCategory = existing.categorySource == 'user';
+    final category = keepCategory
+        ? existing.category
+        : _suggestCategoryFromCache(
+            tx.party,
+            norm,
+            ruleByNorm,
+            allUserRules,
+            categories,
+          );
+    await (_db.update(
+      _db.transactions,
+    )..where((t) => t.id.equals(existing.id))).write(
+      TransactionsCompanion(
+        party: Value(tx.party),
+        normalizedParty: Value(norm),
+        category: Value(
+          keepCategory || category != uncategorizedCategory
+              ? category
+              : tx.category,
+        ),
+      ),
+    );
+  }
+
   String _suggestCategoryFromCache(
     String party,
     String norm,
@@ -264,7 +336,7 @@ class TransactionRepository {
     List<MerchantRule> allUserRules,
     List<CustomCategory> categories,
   ) {
-    if (norm.isEmpty) return uncategorizedCategory;
+    if (!isNamedParty(norm)) return uncategorizedCategory;
     final exact = ruleByNorm[norm];
     if (exact != null) return exact;
 
@@ -281,6 +353,9 @@ class TransactionRepository {
     }
     if (bestRule != null) return bestRule.category;
 
+    final known = _knownMerchantCategory(party, categories);
+    if (known != null) return known;
+
     String? keywordCategory;
     var keywordLength = 0;
     final lowerParty = party.toLowerCase();
@@ -288,7 +363,8 @@ class TransactionRepository {
       for (final keyword in CategoryDefinition.parseKeywords(
         category.keywords,
       )) {
-        if (lowerParty.contains(keyword) && keyword.length >= keywordLength) {
+        if (SmsCategorizer.keywordMatches(lowerParty, keyword) &&
+            keyword.length >= keywordLength) {
           keywordLength = keyword.length;
           keywordCategory = category.name;
         }
@@ -322,6 +398,21 @@ class TransactionRepository {
             ))
             .get();
     if (candidates.isNotEmpty) return candidates.first;
+
+    // The receiver used to be stored as "Unknown" for some SMS layouts, so
+    // an SMS without a reference number is matched by amount and time too.
+    final unnamed =
+        await (_db.select(_db.transactions)..where(
+              (row) =>
+                  row.amountPaise.equals(tx.amountPaise) &
+                  row.type.equals(tx.type.name) &
+                  row.senderId.equals((tx.sender ?? 'Unknown').trim()) &
+                  row.party.equals('Unknown') &
+                  row.date.isBiggerOrEqualValue(lower) &
+                  row.date.isSmallerOrEqualValue(upper),
+            ))
+            .get();
+    if (unnamed.isNotEmpty) return unnamed.first;
 
     // Cross-channel dedupe (UPI notification <-> Bank SMS) within ±2 minutes.
     final incomingIsNotif = (tx.sender ?? '').startsWith('NOTIF:');
@@ -408,9 +499,7 @@ class TransactionRepository {
   /// Fills payment methods for transactions imported before the detector was
   /// added. The SMS text is re-parsed by the sync service and matched using
   /// the same dedupe key used during insertion.
-  Future<int> fillMissingPaymentMethods(
-    List<ParsedTransaction> scanned,
-  ) async {
+  Future<int> fillMissingPaymentMethods(List<ParsedTransaction> scanned) async {
     var updated = 0;
     for (final tx in scanned) {
       if (tx.paymentMethod == PaymentMethod.unknown) continue;
@@ -500,9 +589,7 @@ class TransactionRepository {
     // Always update the selected row after applying the merchant rule. The
     // past-transaction query intentionally targets only auto-categorized rows,
     // so the current user-edited row must be written explicitly.
-    await (_db.update(
-      _db.transactions,
-    )..where((t) => t.id.equals(id))).write(
+    await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
       TransactionsCompanion(
         party: cleanParty != null ? Value(cleanParty) : const Value.absent(),
         category: cleanCategory != null
@@ -521,14 +608,39 @@ class TransactionRepository {
     );
   }
 
+  /// Categorises stored transactions that are still Uncategorized but belong
+  /// to a well-known merchant. Categories the user chose are never changed.
+  /// Returns how many were updated.
+  Future<int> categorizeKnownMerchants() => _serializedWrite(() async {
+    final rows =
+        await (_db.select(_db.transactions)..where(
+              (t) =>
+                  t.category.equals(uncategorizedCategory) &
+                  t.categorySource.equals('auto'),
+            ))
+            .get();
+    if (rows.isEmpty) return 0;
+    final categories = await _db.select(_db.customCategories).get();
+    var updated = 0;
+    for (final row in rows) {
+      final category = _knownMerchantCategory(row.party, categories);
+      if (category == null) continue;
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(row.id)))
+          .write(TransactionsCompanion(category: Value(category)));
+      updated++;
+    }
+    return updated;
+  });
+
   /// Deletes transactions from accounts outside [last4s]. Transactions that
-  /// name no account are kept. Returns how many were deleted.
+  /// name no account, and card payments, are kept. Returns how many were deleted.
   Future<int> deleteOutsideAccounts(Set<String> last4s) async {
     if (last4s.isEmpty) return 0;
     return (_db.delete(_db.transactions)..where(
           (t) =>
               t.accountLast4.isNotNull() &
               t.accountLast4.equals('').not() &
+              t.paymentMethod.equals(PaymentMethod.card.name).not() &
               t.accountLast4.isNotIn(last4s),
         ))
         .go();

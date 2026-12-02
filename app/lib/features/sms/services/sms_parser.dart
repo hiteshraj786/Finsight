@@ -334,7 +334,11 @@ class SmsParser {
 
   String _extractAfter(String text, int startIndex) {
     if (startIndex >= text.length) return '';
-    final remaining = text.substring(startIndex);
+    var remaining = text.substring(startIndex);
+    // Banks like HDFC put each detail on its own line ("To x@ybl⏎On 29/11"),
+    // so the receiver never continues past a line break.
+    final lineEnd = remaining.indexOf('\n');
+    if (lineEnd != -1) remaining = remaining.substring(0, lineEnd);
 
     // Normalize abbreviation dots (e.g. Mr., Mrs., Ms., Dr., Shri., Smt.) so that '.' is not treated as a stopper
     final normalized = remaining.replaceAllMapped(
@@ -368,10 +372,24 @@ class SmsParser {
       final vpaParts = text.split('@');
       var namePart = vpaParts.first.trim();
       namePart = namePart.replaceAll(RegExp(r'[._]'), ' ').trim();
-      if (namePart.isNotEmpty) {
+      if (RegExp(r'^\d+$').hasMatch(namePart)) {
+        // A phone-number handle ("8766254962@ptyes") has no name, so keep the
+        // whole handle: it still identifies the receiver.
+        final bank = vpaParts[1]
+            .trim()
+            .split(RegExp(r'\s'))
+            .first
+            .replaceAll(RegExp(r'[^\w]+$'), '');
+        text = bank.isEmpty ? namePart : '$namePart@${bank.toLowerCase()}';
+        return text;
+      } else if (namePart.isNotEmpty) {
         text = namePart;
       }
     }
+
+    // Card payments name the payment gateway first: "RAZ*SWIGGY" (Razorpay),
+    // "PYU*ZOMATO" (PayU). Keep only the merchant.
+    text = text.replaceFirst(RegExp(r'^[A-Za-z]{2,5}\s*\*\s*'), '');
 
     // Remove leading/trailing non-alphanumeric characters
     text = text.replaceAll(RegExp(r'^[^\w]+|[^\w]+$'), '').trim();

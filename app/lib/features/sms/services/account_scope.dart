@@ -1,5 +1,6 @@
 import '../data/transaction_repository.dart';
 import '../models/parsed_transaction.dart';
+import '../models/payment_method.dart';
 
 /// Limits SMS transactions to the bank accounts the user has added.
 ///
@@ -21,10 +22,15 @@ class AccountScope {
   ///
   /// With no accounts added yet every transaction is kept, so the app is not
   /// empty before setup. SMS that name no account (some UPI and wallet
-  /// messages) cannot be attributed, so they are kept too.
+  /// messages) cannot be attributed, so they are kept too. Card payments
+  /// name the card number, not the account, and card SMS only go to the
+  /// cardholder, so they are kept as well.
   static bool allows(ParsedTransaction tx, Set<String> registered) {
     final last4 = tx.accountLast4?.trim() ?? '';
-    return registered.isEmpty || last4.isEmpty || registered.contains(last4);
+    return registered.isEmpty ||
+        last4.isEmpty ||
+        tx.paymentMethod == PaymentMethod.card ||
+        registered.contains(last4);
   }
 
   static Future<Set<String>> load(TransactionRepository repository) async {
@@ -36,5 +42,6 @@ class AccountScope {
   static Future<void> save(
     TransactionRepository repository,
     Set<String> registered,
-  ) => repository.setAppState(stateKey, (registered.toList()..sort()).join(','));
+  ) =>
+      repository.setAppState(stateKey, (registered.toList()..sort()).join(','));
 }

@@ -16,7 +16,7 @@ class PaymentMethodDetector {
     caseSensitive: false,
   );
   static final _card = RegExp(
-    r'\b(?:credit|debit)\s+card\b|\bcard\s+(?:no\.?\s*)?(?:ending|xx|\*\*|x{2,}|\d{4})|\bpos\b',
+    r'\b(?:credit|debit)\s+card\b|\bcard\s+(?:no\.?\s*)?(?:ending|xx|\*\*|x{2,}|x\d{4}|\d{4})|\bpos\b',
     caseSensitive: false,
   );
   static final _upiStyleSend = RegExp(

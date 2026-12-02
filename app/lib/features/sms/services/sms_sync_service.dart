@@ -30,6 +30,9 @@ class SmsSyncService with WidgetsBindingObserver {
 
   static const _maxCatchUpPopups = 3;
   static const _paymentMethodBackfillKey = 'paymentMethodBackfillV1';
+  // Bump the version after adding merchants to the directory, so
+  // transactions imported earlier are checked again.
+  static const _knownMerchantsBackfillKey = 'knownMerchantsBackfillV1';
   final repository = TransactionRepository();
   final reader = const SmsReader();
   final popups = PopupQueueController();
@@ -60,6 +63,17 @@ class SmsSyncService with WidgetsBindingObserver {
     await syncAccounts();
     await syncNewMessages();
     await _backfillPaymentMethodsOnce();
+    await _categorizeKnownMerchantsOnce();
+  }
+
+  /// Categorises well-known merchants in transactions imported before the
+  /// merchant directory existed.
+  Future<void> _categorizeKnownMerchantsOnce() async {
+    if (await repository.getAppState(_knownMerchantsBackfillKey) != null) {
+      return;
+    }
+    final updated = await repository.categorizeKnownMerchants();
+    await repository.setAppState(_knownMerchantsBackfillKey, '$updated');
   }
 
   void _onAccountsChanged() => unawaited(syncAccounts());
@@ -69,27 +83,27 @@ class SmsSyncService with WidgetsBindingObserver {
   /// Removes transactions from accounts that are not added, and when an
   /// account is added later, imports its past SMS from the inbox.
   Future<void> syncAccounts() => _serialized(() async {
-        final accounts = await FinanceDataService.getCachedAccounts();
-        final registered = AccountScope.last4Of(
-          accounts.map((a) => a.maskedAccountNumber),
-        );
-        final previous = await AccountScope.load(repository);
-        if (registered.length != previous.length ||
-            !registered.containsAll(previous)) {
-          await AccountScope.save(repository, registered);
-        }
-        await repository.deleteOutsideAccounts(registered);
+    final accounts = await FinanceDataService.getCachedAccounts();
+    final registered = AccountScope.last4Of(
+      accounts.map((a) => a.maskedAccountNumber),
+    );
+    final previous = await AccountScope.load(repository);
+    if (registered.length != previous.length ||
+        !registered.containsAll(previous)) {
+      await AccountScope.save(repository, registered);
+    }
+    await repository.deleteOutsideAccounts(registered);
 
-        // Before any account was added every SMS was already imported.
-        final added = registered.difference(previous);
-        if (previous.isEmpty || added.isEmpty || !await _hasPermission) return;
-        final messages = await reader.fetchInboxMessages();
-        final scan = await compute(_processInBackground, messages);
-        await repository.insertNewFromScan([
-          for (final tx in scan.transactions)
-            if (added.contains(tx.accountLast4?.trim())) tx,
-        ]);
-      });
+    // Before any account was added every SMS was already imported.
+    final added = registered.difference(previous);
+    if (previous.isEmpty || added.isEmpty || !await _hasPermission) return;
+    final messages = await reader.fetchInboxMessages();
+    final scan = await compute(_processInBackground, messages);
+    await repository.insertNewFromScan([
+      for (final tx in scan.transactions)
+        if (added.contains(tx.accountLast4?.trim())) tx,
+    ]);
+  });
 
   Future<void> _backfillPaymentMethodsOnce() {
     return _serialized(() async {
@@ -163,79 +177,81 @@ class SmsSyncService with WidgetsBindingObserver {
   }
 
   Future<void> syncNewMessages() => _serialized(() async {
-        if (!_started || !await _hasPermission) return;
-        final since = await repository.getLastCheckedSmsTimestamp();
-        final messages = await reader.fetchInboxMessages(sinceMillis: since);
-        if (messages.isEmpty) return;
-        final scan = await compute(_processInBackground, messages);
-        final registered = await AccountScope.load(repository);
-        final toInsert = <ParsedTransaction>[];
-        final keysToLookup = <String>[];
-        for (final tx in scan.transactions) {
-          if (!AccountScope.allows(tx, registered)) continue;
-          final key = TransactionRepository.computeDedupeKey(tx);
-          if (await repository.findByDedupeKey(key) != null) continue;
-          toInsert.add(tx);
-          keysToLookup.add(key);
-        }
-        final newlyInserted = <ParsedTransaction>[];
-        if (toInsert.isNotEmpty) {
-          await repository.insertNewFromScan(toInsert);
-          for (final key in keysToLookup) {
-            final stored = await repository.findByDedupeKey(key);
-            if (stored != null) newlyInserted.add(stored);
-          }
-        }
-        await _advanceLastChecked(messages);
-        final cutoff = DateTime.now().subtract(const Duration(hours: 24));
-        final recentNew = newlyInserted
-            .where((tx) => tx.date.isAfter(cutoff))
-            .toList();
-        if (since != null && recentNew.length <= _maxCatchUpPopups) {
-          for (final tx in recentNew) {
-            popups.enqueue(tx);
-          }
-        }
-      });
+    if (!_started || !await _hasPermission) return;
+    final since = await repository.getLastCheckedSmsTimestamp();
+    final messages = await reader.fetchInboxMessages(sinceMillis: since);
+    if (messages.isEmpty) return;
+    final scan = await compute(_processInBackground, messages);
+    final registered = await AccountScope.load(repository);
+    final toInsert = <ParsedTransaction>[];
+    final keysToLookup = <String>[];
+    for (final tx in scan.transactions) {
+      if (!AccountScope.allows(tx, registered)) continue;
+      final key = TransactionRepository.computeDedupeKey(tx);
+      if (await repository.findByDedupeKey(key) != null) continue;
+      toInsert.add(tx);
+      keysToLookup.add(key);
+    }
+    final newlyInserted = <ParsedTransaction>[];
+    if (toInsert.isNotEmpty) {
+      await repository.insertNewFromScan(toInsert);
+      for (final key in keysToLookup) {
+        final stored = await repository.findByDedupeKey(key);
+        if (stored != null) newlyInserted.add(stored);
+      }
+    }
+    await _advanceLastChecked(messages);
+    final cutoff = DateTime.now().subtract(const Duration(hours: 24));
+    final recentNew = newlyInserted
+        .where((tx) => tx.date.isAfter(cutoff))
+        .toList();
+    if (since != null && recentNew.length <= _maxCatchUpPopups) {
+      for (final tx in recentNew) {
+        popups.enqueue(tx);
+      }
+    }
+  });
 
   /// Imports bank SMS received after [since], or the whole inbox when null.
   Future<FullImportResult> importFullInbox({DateTime? since}) {
     final completer = Completer<FullImportResult>();
-    unawaited(_serialized(() async {
-      try {
-        final messages = await reader.fetchInboxMessages(
-          sinceMillis: since?.millisecondsSinceEpoch,
-        );
-        await _ensureListening();
-        final registered = await AccountScope.load(repository);
-        final fullScan = await compute(_processInBackground, messages);
-        final scan = _onlyRegistered(fullScan, registered);
-        final existingKeys = <String>{};
-        for (final tx in scan.transactions) {
-          final key = TransactionRepository.computeDedupeKey(tx);
-          if (await repository.findByDedupeKey(key) != null) {
-            existingKeys.add(key);
-          }
-        }
-        final insert = await repository.insertNewFromScan(scan.transactions);
-        await _advanceLastChecked(messages);
-        final cutoff = DateTime.now().subtract(const Duration(hours: 24));
-        final recentCandidates = scan.transactions
-            .where((tx) => tx.date.isAfter(cutoff))
-            .toList();
-        if (recentCandidates.length <= _maxCatchUpPopups) {
-          for (final tx in recentCandidates) {
+    unawaited(
+      _serialized(() async {
+        try {
+          final messages = await reader.fetchInboxMessages(
+            sinceMillis: since?.millisecondsSinceEpoch,
+          );
+          await _ensureListening();
+          final registered = await AccountScope.load(repository);
+          final fullScan = await compute(_processInBackground, messages);
+          final scan = _onlyRegistered(fullScan, registered);
+          final existingKeys = <String>{};
+          for (final tx in scan.transactions) {
             final key = TransactionRepository.computeDedupeKey(tx);
-            if (existingKeys.contains(key)) continue;
-            final stored = await repository.findByDedupeKey(key);
-            if (stored != null) popups.enqueue(stored);
+            if (await repository.findByDedupeKey(key) != null) {
+              existingKeys.add(key);
+            }
           }
+          final insert = await repository.insertNewFromScan(scan.transactions);
+          await _advanceLastChecked(messages);
+          final cutoff = DateTime.now().subtract(const Duration(hours: 24));
+          final recentCandidates = scan.transactions
+              .where((tx) => tx.date.isAfter(cutoff))
+              .toList();
+          if (recentCandidates.length <= _maxCatchUpPopups) {
+            for (final tx in recentCandidates) {
+              final key = TransactionRepository.computeDedupeKey(tx);
+              if (existingKeys.contains(key)) continue;
+              final stored = await repository.findByDedupeKey(key);
+              if (stored != null) popups.enqueue(stored);
+            }
+          }
+          completer.complete(FullImportResult(scan, insert));
+        } catch (error, stackTrace) {
+          completer.completeError(error, stackTrace);
         }
-        completer.complete(FullImportResult(scan, insert));
-      } catch (error, stackTrace) {
-        completer.completeError(error, stackTrace);
-      }
-    }));
+      }),
+    );
     return completer.future;
   }
 
